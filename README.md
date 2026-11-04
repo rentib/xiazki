@@ -53,16 +53,16 @@ Register
 ![Register](./screenshots/register.png "Register")
 
 ## Building
-- go 1.25
+- go 1.26
 
 ```sh
 make xiazki
 ```
 
 ## Developing
-- go 1.25
-- [templ](https://templ.guide/quick-start/installation) 0.3.960
-- [tailwind](https://tailwindcss.com/docs/installation/tailwind-cli) 4.1
+- go 1.26
+- [templ](https://templ.guide/quick-start/installation) 0.3.1100
+- [tailwind](https://tailwindcss.com/docs/installation/tailwind-cli) 4.3
 - [air](https://github.com/air-verse/air)
 
 ```sh

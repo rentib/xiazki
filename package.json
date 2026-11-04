@@ -1,7 +1,7 @@
 {
   "dependencies": {
-    "@tailwindcss/cli": "^4.3.3",
-    "tailwindcss": "^4.3.3"
+    "@tailwindcss/cli": "^4.3.4",
+    "tailwindcss": "^4.3.4"
   },
   "devDependencies": {
     "@tailwindcss/typography": "^0.5.19",
