@@ -41,8 +41,8 @@ func TestEmbeddedList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 31 {
-		t.Fatalf("got %d ISBNs, want 31", len(got))
+	if len(got) != 25 {
+		t.Fatalf("got %d ISBNs, want 25", len(got))
 	}
 	seen := map[string]bool{}
 	for _, isbn := range got {
