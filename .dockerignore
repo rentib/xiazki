@@ -1,0 +1,9 @@
+.git
+.env
+node_modules
+tmp
+xiazki
+xiazki.db*
+covers
+screenshots
+web/static/css/tailwind.css

@@ -20,10 +20,10 @@ features, but at least it deals with the aforementioned problems :-).
 - [x] events (*reading*/*finished*/*dropped*)
 - [x] book reviews
 - [x] dark mode and color schemes
+- [x] docker
 - [ ] quotes
 - [ ] bulk import
 - [ ] i18n, l10n (translations basically)
-- [ ] docker
 - [ ] marking books as *to read*
 - [ ] advanced search features
 - [ ] OAuth/LDAP
@@ -59,6 +59,17 @@ Register
 ```sh
 make xiazki
 ```
+
+## Docker
+```sh
+docker compose up -d
+```
+
+The image keeps the database and covers in the `/data` volume. Configuration
+is via environment variables (`REGISTRATION=open`, `GOOGLE_BOOKS_API_KEY`,
+`ADDR`, `DB_PATH`, `COVERS_DIR`). `APP_ENV=prod` (the default in the image)
+marks cookies as `Secure`, so put it behind an HTTPS reverse proxy; to try it
+over plain HTTP, run with `APP_ENV=dev`.
 
 ## Developing
 - go 1.26

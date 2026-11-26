@@ -27,7 +27,11 @@ func main() {
 		}
 	}
 
-	database, err := database.InitDB("xiazki.db")
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		dbPath = "xiazki.db"
+	}
+	database, err := database.InitDB(dbPath)
 	if err != nil {
 		log.Fatal(err)
 	}
