@@ -1,4 +1,4 @@
-// Package googlebooks looks books up by ISBN in the Google Books API.
+// Package googlebooks looks books up by ISBN, title or author in the Google Books API.
 // https://developers.google.com/books/docs/v1/using
 package googlebooks
 
@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"xiazki/internal/model"
@@ -64,26 +65,70 @@ func (f *Fetcher) Name() string { return "Google Books" }
 
 // GetISBN returns httpjson.ErrNotFound when there is no match.
 func (f *Fetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, error) {
-	q := url.Values{"q": {"isbn:" + isbn}}
-	if f.apiKey != "" {
-		q.Set("key", f.apiKey)
-	}
-	var resp volumes
-	if err := httpjson.Get(ctx, f.BaseURL+"?"+q.Encode(), &resp); err != nil {
+	items, err := f.query(ctx, "isbn:"+isbn, 10)
+	if err != nil {
 		return nil, err
 	}
-	if len(resp.Items) == 0 {
+	if len(items) == 0 {
 		return nil, httpjson.ErrNotFound
 	}
 	// Search may return loosely related volumes; prefer an exact ISBN match.
-	v := resp.Items[0].VolumeInfo
-	for _, it := range resp.Items {
-		if it.VolumeInfo.isbn("ISBN_13") == isbn || it.VolumeInfo.isbn("ISBN_10") == isbn {
-			v = it.VolumeInfo
+	v := items[0]
+	for _, it := range items {
+		if it.isbn("ISBN_13") == isbn || it.isbn("ISBN_10") == isbn {
+			v = it
 			break
 		}
 	}
+	return toBook(v), nil
+}
 
+// Search returns up to limit volumes matching title and/or author.
+func (f *Fetcher) Search(ctx context.Context, title, author string, limit int) ([]*model.Book, error) {
+	var terms []string
+	if title != "" {
+		terms = append(terms, "intitle:"+phrase(title))
+	}
+	if author != "" {
+		terms = append(terms, "inauthor:"+phrase(author))
+	}
+	items, err := f.query(ctx, strings.Join(terms, " "), limit)
+	if err != nil {
+		return nil, err
+	}
+	books := make([]*model.Book, len(items))
+	for i, v := range items {
+		books[i] = toBook(v)
+	}
+	return books, nil
+}
+
+// phrase quotes multi-word search terms so they match as a phrase.
+func phrase(s string) string {
+	s = strings.ReplaceAll(strings.TrimSpace(s), `"`, "")
+	if strings.ContainsAny(s, " \t") {
+		return `"` + s + `"`
+	}
+	return s
+}
+
+func (f *Fetcher) query(ctx context.Context, q string, limit int) ([]volumeInfo, error) {
+	params := url.Values{"q": {q}, "maxResults": {strconv.Itoa(min(max(limit, 1), 40))}}
+	if f.apiKey != "" {
+		params.Set("key", f.apiKey)
+	}
+	var resp volumes
+	if err := httpjson.Get(ctx, f.BaseURL+"?"+params.Encode(), &resp); err != nil {
+		return nil, err
+	}
+	out := make([]volumeInfo, len(resp.Items))
+	for i, it := range resp.Items {
+		out[i] = it.VolumeInfo
+	}
+	return out, nil
+}
+
+func toBook(v volumeInfo) *model.Book {
 	b := &model.Book{
 		Title:       v.Title,
 		Summary:     stripHTML(v.Description),
@@ -103,7 +148,7 @@ func (f *Fetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, error)
 	if v.SeriesInfo != nil && len(v.SeriesInfo.VolumeSeries) > 0 {
 		b.SeriesNumber = v.SeriesInfo.VolumeSeries[0].OrderNumber
 	}
-	return b, nil
+	return b
 }
 
 var tagRe = regexp.MustCompile(`<[^>]*>`)

@@ -1,4 +1,4 @@
-// Package openlibrary looks books up by ISBN in the Open Library API.
+// Package openlibrary looks books up by ISBN, title or author in the Open Library API.
 // https://openlibrary.org/developers/api
 package openlibrary
 
@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 
 	"xiazki/internal/model"
 	"xiazki/internal/services/httpjson"
+	"xiazki/internal/services/marc"
 )
 
 type key struct {
@@ -66,13 +69,6 @@ func (t *text) UnmarshalJSON(b []byte) error {
 }
 
 const maxTags = 5
-
-// MARC language codes -> ISO 639-1, for the common ones.
-var languages = map[string]string{
-	"eng": "en", "pol": "pl", "ger": "de", "fre": "fr", "spa": "es", "ita": "it",
-	"rus": "ru", "jpn": "ja", "chi": "zh", "por": "pt", "dut": "nl", "swe": "sv",
-	"cze": "cs", "ukr": "uk", "kor": "ko", "ara": "ar", "heb": "he", "tur": "tr",
-}
 
 type Fetcher struct {
 	BaseURL string
@@ -132,11 +128,7 @@ func (f *Fetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, error)
 		b.Summary = string(ed.Description)
 	}
 	if l := httpjson.First(ed.Languages).Key; l != "" {
-		l = strings.TrimPrefix(l, "/languages/")
-		if iso, ok := languages[l]; ok {
-			l = iso
-		}
-		b.Language = l
+		b.Language = marc.Language(strings.TrimPrefix(l, "/languages/"))
 	}
 	for _, p := range people {
 		if p != nil {
@@ -144,6 +136,50 @@ func (f *Fetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, error)
 		}
 	}
 	return b, nil
+}
+
+type searchResponse struct {
+	Docs []struct {
+		Title      string   `json:"title"`
+		Subtitle   string   `json:"subtitle"`
+		AuthorName []string `json:"author_name"`
+		CoverI     int64    `json:"cover_i"`
+		Subject    []string `json:"subject"`
+	} `json:"docs"`
+}
+
+// Search returns up to limit works matching title and/or author. Results are
+// works, not editions, so edition details (ISBN, publisher, date, pages) are
+// left empty rather than guessed from an arbitrary edition.
+func (f *Fetcher) Search(ctx context.Context, title, author string, limit int) ([]*model.Book, error) {
+	q := url.Values{
+		"limit":  {strconv.Itoa(limit)},
+		"fields": {"title,subtitle,author_name,cover_i,subject"},
+	}
+	if title != "" {
+		q.Set("title", title)
+	}
+	if author != "" {
+		q.Set("author", author)
+	}
+	var resp searchResponse
+	if err := httpjson.Get(ctx, f.BaseURL+"/search.json?"+q.Encode(), &resp); err != nil {
+		return nil, err
+	}
+	books := make([]*model.Book, len(resp.Docs))
+	for i, d := range resp.Docs {
+		b := &model.Book{
+			Title:    d.Title,
+			CoverURL: cover([]int64{d.CoverI}),
+			Authors:  model.PeopleFromNames(strings.Join(d.AuthorName, ",")),
+			Tags:     model.TagsFromNames(strings.Join(subjects(d.Subject), ",")),
+		}
+		if d.Subtitle != "" {
+			b.Title += ": " + d.Subtitle
+		}
+		books[i] = b
+	}
+	return books, nil
 }
 
 // cover uses the first real cover ID (Open Library uses -1 for "none").

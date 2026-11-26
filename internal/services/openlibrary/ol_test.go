@@ -19,6 +19,8 @@ var fixtures = map[string]string{
 		"subjects": ["Science fiction", "nyt:best", "Herbert, Frank", "Deserts"],
 		"authors": [{"author": {"key": "/authors/A1"}}, {"author": {"key": "/authors/BROKEN"}}]}`,
 	"/authors/A1.json": `{"name": "Frank Herbert"}`,
+	"/search.json": `{"docs": [{"title": "Dune", "subtitle": "Deluxe", "author_name": ["Frank Herbert"],
+		"cover_i": 7, "subject": ["Science fiction", "nyt:x"]}, {"title": "Dune Messiah"}]}`,
 }
 
 func serve(t *testing.T) *Fetcher {
@@ -57,5 +59,31 @@ func TestGetISBN(t *testing.T) {
 func TestNotFound(t *testing.T) {
 	if _, err := serve(t).GetISBN(context.Background(), "0000000000"); !errors.Is(err, httpjson.ErrNotFound) {
 		t.Fatalf("got %v, want ErrNotFound", err)
+	}
+}
+
+func TestSearch(t *testing.T) {
+	bs, err := serve(t).Search(context.Background(), "Dune", "Herbert", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bs) != 2 {
+		t.Fatalf("got %d results", len(bs))
+	}
+	b := bs[0]
+	checks := map[string][2]string{
+		"title":   {b.Title, "Dune: Deluxe"},
+		"authors": {model.Names(b.Authors), "Frank Herbert"},
+		"cover":   {b.CoverURL, "https://covers.openlibrary.org/b/id/7-L.jpg"},
+		"tags":    {model.Names(b.Tags), "Science fiction"},
+		"isbn":    {b.ISBN13, ""},
+	}
+	for name, c := range checks {
+		if c[0] != c[1] {
+			t.Errorf("%s = %q, want %q", name, c[0], c[1])
+		}
+	}
+	if bs[1].CoverURL != "" {
+		t.Errorf("missing cover_i gave %q", bs[1].CoverURL)
 	}
 }

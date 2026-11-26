@@ -79,3 +79,24 @@ func TestErrorHidesAPIKey(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestSearch(t *testing.T) {
+	var q string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q = r.URL.Query().Get("q") + "|" + r.URL.Query().Get("maxResults")
+		_, _ = w.Write([]byte(fixture))
+	}))
+	defer srv.Close()
+	f := NewFetcher("")
+	f.BaseURL = srv.URL
+	bs, err := f.Search(context.Background(), "Ostatnie życzenie", "Sapkowski", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `intitle:"Ostatnie życzenie" inauthor:Sapkowski|5`; q != want {
+		t.Errorf("q = %q, want %q", q, want)
+	}
+	if len(bs) != 2 || bs[1].Title != "Dune: Deluxe Edition" || bs[1].ISBN13 != "9780441013593" {
+		t.Errorf("got %+v", bs)
+	}
+}
