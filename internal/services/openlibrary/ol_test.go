@@ -52,9 +52,6 @@ func TestGetISBN(t *testing.T) {
 			t.Errorf("%s = %q, want %q", name, c[0], c[1])
 		}
 	}
-	if b.Authors[0].OLKey != "A1" {
-		t.Errorf("OLKey = %q", b.Authors[0].OLKey)
-	}
 }
 
 func TestNotFound(t *testing.T) {

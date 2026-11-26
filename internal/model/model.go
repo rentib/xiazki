@@ -13,7 +13,7 @@ import (
 
 // SchemaVersion must be bumped whenever any model below changes. A database
 // with a different version is refused at startup (there are no migrations).
-const SchemaVersion = 4
+const SchemaVersion = 6
 
 // Models lists every table, in creation order (referenced tables first).
 var Models = []any{
@@ -21,14 +21,12 @@ var Models = []any{
 	(*Session)(nil),
 	(*Book)(nil),
 	(*Person)(nil),
-	(*PersonAlias)(nil),
 	(*Credit)(nil),
 	(*Tag)(nil),
 	(*BookTag)(nil),
 	(*Review)(nil),
 	(*Event)(nil),
 	(*ToRead)(nil),
-	(*Quote)(nil),
 }
 
 type Timestamps struct {
@@ -53,7 +51,7 @@ type User struct {
 	Password string    `bun:"password,notnull"`
 	Role     Role      `bun:"role,notnull,default:'user'"`
 	Disabled bool      `bun:"disabled,notnull,default:false"`
-	Palette  string    `bun:"palette,notnull,default:'gruvbox'"`
+	Palette  string    `bun:"palette,notnull,default:'default'"`
 	Mode     string    `bun:"mode,notnull,default:'auto'"`
 	Timestamps
 }
@@ -62,7 +60,7 @@ func (u *User) IsAdmin() bool { return u.Role == RoleAdmin }
 
 // Color themes: a palette plus a light/dark mode ("auto" follows the OS).
 var (
-	Palettes = []string{"gruvbox", "plain"}
+	Palettes = []string{"default", "gruvbox"}
 	Modes    = []string{"auto", "light", "dark"}
 )
 
@@ -191,22 +189,9 @@ const (
 type Person struct {
 	bun.BaseModel `bun:"table:people"`
 
-	ID    int64  `bun:"id,pk,autoincrement"`
-	Name  string `bun:"name,notnull,unique"`
-	OLKey string `bun:"ol_key,nullzero,unique"` // OpenLibrary author key
-	Bio   string `bun:"bio,nullzero"`
+	ID   int64  `bun:"id,pk,autoincrement"`
+	Name string `bun:"name,notnull,unique"`
 	Timestamps
-
-	Credits []*Credit `bun:"rel:has-many,join:id=person_id"`
-}
-
-// PersonAlias maps an alternative spelling to a person (e.g. after a merge).
-type PersonAlias struct {
-	bun.BaseModel `bun:"table:person_aliases"`
-
-	Name     string  `bun:"name,pk"`
-	PersonID int64   `bun:"person_id,notnull"`
-	Person   *Person `bun:"rel:belongs-to,join:person_id=id,on_delete:CASCADE"`
 }
 
 // Credit links a person to a book in a role (book_people).
@@ -236,8 +221,6 @@ type Tag struct {
 	ID   int64  `bun:"id,pk,autoincrement"`
 	Name string `bun:"name,notnull,unique"`
 	Timestamps
-
-	Books []*Book `bun:"m2m:book_tags,join:Tag=Book"`
 }
 
 type BookTag struct {
@@ -316,18 +299,6 @@ func (*ToRead) ForeignKeys() []string {
 	}
 }
 
-type Quote struct {
-	bun.BaseModel `bun:"table:quotes"`
-
-	ID     int64     `bun:"id,pk,autoincrement"`
-	Quote  string    `bun:"quote,notnull"`
-	UserID uuid.UUID `bun:"user_id,notnull,type:uuid"`
-	BookID int64     `bun:"book_id,notnull"`
-	User   *User     `bun:"rel:belongs-to,join:user_id=id,on_delete:CASCADE"`
-	Book   *Book     `bun:"rel:belongs-to,join:book_id=id,on_delete:CASCADE"`
-	Timestamps
-}
-
 // ---- helpers ----
 
 // Names joins people's names with ", ".
@@ -339,8 +310,10 @@ func Names[T interface{ GetName() string }](xs []T) string {
 	return strings.Join(names, ", ")
 }
 
-func (p *Person) GetName() string { return p.Name }
-func (t *Tag) GetName() string    { return t.Name }
+func (p *Person) GetName() string  { return p.Name }
+func (t *Tag) GetName() string     { return t.Name }
+func (p *Person) SetName(n string) { p.Name = n }
+func (t *Tag) SetName(n string)    { t.Name = n }
 
 // SplitNames parses a comma separated list, trimming and dropping blanks/dupes.
 func SplitNames(s string) []string {
@@ -375,23 +348,22 @@ func NormalizeDate(s string) string {
 	return s
 }
 
-// PeopleFromNames builds unsaved Person values from a comma separated list.
-func PeopleFromNames(s string) []*Person {
-	var out []*Person
+// FromNames builds unsaved people/tags from a comma separated list.
+func FromNames[T any, P interface {
+	*T
+	SetName(string)
+}](s string) []*T {
+	var out []*T
 	for _, n := range SplitNames(s) {
-		out = append(out, &Person{Name: n})
+		p := P(new(T))
+		p.SetName(n)
+		out = append(out, p)
 	}
 	return out
 }
 
-// TagsFromNames builds unsaved Tag values from a comma separated list.
-func TagsFromNames(s string) []*Tag {
-	var out []*Tag
-	for _, n := range SplitNames(s) {
-		out = append(out, &Tag{Name: n})
-	}
-	return out
-}
+func PeopleFromNames(s string) []*Person { return FromNames[Person](s) }
+func TagsFromNames(s string) []*Tag      { return FromNames[Tag](s) }
 
 var usernameRe = regexp.MustCompile(`^[\p{L}\p{N}_.-]{3,30}$`)
 

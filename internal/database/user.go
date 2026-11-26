@@ -45,15 +45,10 @@ func (db *DB) UserByName(ctx context.Context, name string) (*model.User, error) 
 	return u, db.NewSelect().Model(u).Where("username = ?", name).Scan(ctx)
 }
 
-func (db *DB) UpdatePassword(ctx context.Context, u *model.User) error {
+// UpdateUser saves the given columns of u (and updated_at).
+func (db *DB) UpdateUser(ctx context.Context, u *model.User, cols ...string) error {
 	u.UpdatedAt = time.Now()
-	_, err := db.NewUpdate().Model(u).Column("password", "updated_at").WherePK().Exec(ctx)
-	return err
-}
-
-func (db *DB) UpdateTheme(ctx context.Context, u *model.User) error {
-	u.UpdatedAt = time.Now()
-	_, err := db.NewUpdate().Model(u).Column("palette", "mode", "updated_at").WherePK().Exec(ctx)
+	_, err := db.NewUpdate().Model(u).Column(append(cols, "updated_at")...).WherePK().Exec(ctx)
 	return err
 }
 
@@ -127,11 +122,4 @@ func (db *DB) SetUserDisabled(ctx context.Context, id uuid.UUID, disabled bool) 
 		}
 		return err
 	})
-}
-
-// ListPeople returns everyone except excludeID, by name.
-func (db *DB) ListPeople(ctx context.Context, excludeID int64) ([]*model.Person, error) {
-	var people []*model.Person
-	return people, db.NewSelect().Model(&people).Column("id", "name").
-		Where("id != ?", excludeID).Order("name").Scan(ctx)
 }

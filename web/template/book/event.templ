@@ -2,11 +2,10 @@ package book
 
 import (
 	"errors"
-	"strconv"
 	"time"
 
 	"xiazki/internal/model"
-	"xiazki/web/template/components"
+	c "xiazki/web/template/components"
 )
 
 type EventFormValues struct {
@@ -27,43 +26,27 @@ func (e EventFormValues) ToEvent() (*model.Event, error) {
 	return &model.Event{Type: t, Date: date}, nil
 }
 
+var eventTypes = []model.EventType{model.EventFinished, model.EventReading, model.EventDropped}
+
+var checkedColor = map[model.EventType]string{
+	model.EventFinished: "has-checked:bg-blue",
+	model.EventReading:  "has-checked:bg-green",
+	model.EventDropped:  "has-checked:bg-red",
+}
+
 templ AddEventModal(bookID int64) {
-	@components.Modal() {
-		<div class="bg-popover text-popover-foreground w-full max-w-md rounded-lg p-6 shadow-lg">
-			<form
-				class="flex flex-col gap-6"
-				hx-post={ "/book/" + strconv.FormatInt(bookID, 10) + "/add_event" }
-				hx-target="#modal"
-				hx-swap="innerHTML"
-			>
-				<fieldset>
-					<input id="finished" class="peer/finished hidden" type="radio" name="type" value={ string(model.EventFinished) } checked/>
-					<label for="finished" class="peer-checked/finished:border-blue-light peer-checked/finished:bg-blue peer-checked/finished:text-background border-gray mr-2 cursor-pointer rounded-md border px-4 py-2 text-sm">Finished</label>
-					<input id="reading" class="peer/reading hidden" type="radio" name="type" value={ string(model.EventReading) }/>
-					<label for="reading" class="peer-checked/reading:border-green-light peer-checked/reading:bg-green peer-checked/reading:text-background border-gray mr-2 cursor-pointer rounded-md border px-4 py-2 text-sm">Reading</label>
-					<input id="dropped" class="peer/dropped hidden" type="radio" name="type" value={ string(model.EventDropped) }/>
-					<label for="dropped" class="peer-checked/dropped:border-red-light peer-checked/dropped:bg-red peer-checked/dropped:text-background border-gray cursor-pointer rounded-md border px-4 py-2 text-sm">Dropped</label>
-					<div class="mt-4 hidden text-sm font-medium peer-checked/finished:block">Date you finished reading this book:</div>
-					<div class="mt-4 hidden text-sm font-medium peer-checked/reading:block">Date you started reading this book:</div>
-					<div class="mt-4 hidden text-sm font-medium peer-checked/dropped:block">Date you dropped this book:</div>
-					@components.Input("date", "", "", "date", nil, time.Now().Format("2006-01-02"))
-				</fieldset>
-				<div class="flex justify-end">
-					<button
-						type="button"
-						class="bg-gray text-background hover:bg-gray-light focus:ring-gray-light mr-2 rounded-md px-4 py-2 text-sm transition-colors duration-200 focus:outline-none focus:ring-2"
-						data-close-modal
-					>
-						Cancel
-					</button>
-					<button
-						type="submit"
-						class="bg-blue text-background hover:bg-blue-light focus:ring-blue-light rounded-md px-4 py-2 text-sm transition-colors duration-200 focus:outline-none focus:ring-2"
-					>
-						Add Event
-					</button>
-				</div>
-			</form>
-		</div>
+	@c.ModalCard("Add Event") {
+		<form class="flex flex-col gap-6" hx-post={ c.U("/book/", bookID, "/add_event") } hx-target="#modal">
+			<fieldset class="flex gap-2">
+				for i, t := range eventTypes {
+					<label class={ checkedColor[t] + " border-gray has-checked:text-background cursor-pointer rounded-md border px-4 py-2 text-sm capitalize has-checked:border-transparent" }>
+						<input class="hidden" type="radio" name="type" value={ string(t) } checked?={ i == 0 }/>
+						{ t }
+					</label>
+				}
+			</fieldset>
+			@c.Input("date", "Date", "", "date", nil, time.Now().Format("2006-01-02"))
+			@c.ModalActions("Add Event")
+		</form>
 	}
 }

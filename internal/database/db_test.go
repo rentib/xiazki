@@ -81,18 +81,10 @@ func TestBookLifecycle(t *testing.T) {
 		t.Fatalf("update failed: %+v", got)
 	}
 
-	// merge "Smith Luke" into "Luke Smith"; the alias resolves future inserts
-	var keep, gone model.Person
-	must(t, db.NewSelect().Model(&keep).Where("name = ?", "Luke Smith").Scan(ctx))
-	must(t, db.NewSelect().Model(&gone).Where("name = ?", "Smith Luke").Scan(ctx))
-	must(t, db.MergePeople(ctx, keep.ID, gone.ID))
-	b2 := &model.Book{Title: "C", Authors: model.PeopleFromNames("Smith Luke")}
+	// people are deduplicated by exact name
+	b2 := &model.Book{Title: "C", Authors: model.PeopleFromNames("Luke Smith")}
 	must(t, db.InsertBook(ctx, b2))
-	got, _ = db.GetBook(ctx, b2.ID, uid)
-	if got.Authors[0].ID != keep.ID {
-		t.Fatalf("alias not resolved: got person %d, want %d", got.Authors[0].ID, keep.ID)
-	}
-	_, books, err := db.GetPerson(ctx, keep.ID, uid)
+	_, books, err := db.GetPerson(ctx, got.Authors[0].ID, uid)
 	must(t, err)
 	if len(books) != 2 {
 		t.Fatalf("person has %d books, want 2", len(books))
@@ -151,12 +143,12 @@ func TestUsersAndSessions(t *testing.T) {
 	if err := db.CreateUser(ctx, &model.User{Username: "bob"}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate username: %v", err)
 	}
-	if u, err := db.UserByName(ctx, "bob"); err != nil || u.Palette != "gruvbox" || u.Mode != "auto" {
+	if u, err := db.UserByName(ctx, "bob"); err != nil || u.Palette != "default" || u.Mode != "auto" {
 		t.Fatalf("default theme: %+v, %v", u, err)
 	}
-	bob.Palette, bob.Mode = "plain", "dark"
-	must(t, db.UpdateTheme(ctx, bob))
-	if u, _ := db.UserByName(ctx, "bob"); u.Palette != "plain" || u.Mode != "dark" || u.Password != bob.Password {
+	bob.Palette, bob.Mode = "gruvbox", "dark"
+	must(t, db.UpdateUser(ctx, bob, "palette", "mode"))
+	if u, _ := db.UserByName(ctx, "bob"); u.Palette != "gruvbox" || u.Mode != "dark" || u.Password != bob.Password {
 		t.Fatalf("theme not saved: %+v", u)
 	}
 

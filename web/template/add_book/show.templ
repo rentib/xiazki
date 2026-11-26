@@ -8,7 +8,7 @@ import (
 	"xiazki/internal/covers"
 	"xiazki/internal/utils"
 	"xiazki/internal/model"
-	"xiazki/web/template/components"
+	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
 
@@ -130,118 +130,65 @@ type Data struct {
 }
 
 templ Show(data Data) {
-	{{ title := map[Operation]string{Add: "Add Book", Edit: "Edit Book"} }}
-	{{ h1 := map[Operation]string{Add: "Add New Book", Edit: "Edit Book"} }}
-	@layout.Base(title[data.Op]) {
+	{{ title := map[Operation]string{Add: "Add Book", Edit: "Edit Book"}[data.Op] }}
+	@layout.Base(title) {
 		<div class="bg-background-soft mx-auto max-w-4xl rounded-lg p-6 shadow-sm">
 			<div class="mb-6 flex items-center justify-between">
-				<h1 class="text-foreground mb-6 text-2xl font-bold">{ h1[data.Op] }</h1>
-				<button
-					type="button"
-					class="bg-green hover:bg-green-light focus:ring-green-light text-background0 cursor-pointer rounded-md px-4 py-2 text-sm font-semibold transition-colors duration-200 focus:outline-none focus:ring-2"
-					hx-get="/add_book/autofill"
-					hx-target="#modal"
-					hx-swap="innerHTML"
-				>
-					Autofill
-				</button>
+				<h1 class="text-2xl font-bold">{ title }</h1>
+				<button type="button" class={ c.Btn("green") } hx-get="/add_book/autofill" hx-target="#modal">Autofill</button>
 			</div>
-			if data.Op == Add {
-				@FormAdd(data)
-			} else if data.Op == Edit {
-				@FormEdit(data)
-			}
+			@Form(data)
 		</div>
 	}
 }
 
-templ FormAdd(data Data) {
+templ Form(data Data) {
 	<form
 		id="book-form"
 		class="max-w-2xl space-y-6"
 		hx-encoding="multipart/form-data"
-		hx-post="/add_book"
-		hx-target="this"
-		hx-swap="outerHTML"
-	>
-		@BookFormFields(data)
-		<button
-			type="submit"
-			class="bg-blue hover:bg-blue-light focus:ring-blue-light text-background w-full rounded-md px-4 py-2 focus:outline-none focus:ring-2 focus:ring-offset-2"
-		>
-			Add Book
-		</button>
-	</form>
-}
-
-templ FormEdit(data Data) {
-	<form
-		id="book-form"
-		class="max-w-2xl space-y-6"
-		hx-encoding="multipart/form-data"
-		hx-put={ "/book/" + strconv.FormatInt(data.BookID, 10) + "/edit" }
-		hx-target="this"
-		hx-swap="outerHTML"
-	>
-		@BookFormFields(data)
-		<div class="flex justify-end">
-			<button
-				type="submit"
-				class="bg-blue hover:bg-blue-light focus:ring-blue-light text-background w-full rounded-md px-4 py-2 focus:outline-none focus:ring-2 focus:ring-offset-2"
-			>
-				Edit Book
-			</button>
-		</div>
-	</form>
-}
-
-templ BookFormFields(data Data) {
-	{{ Values := data.Values }}
-	{{ Errors := data.Errors }}
-	@components.Input("title", "Title", "", "text", Errors, Values.Title)
-	@components.Input("authors", "Authors (comma separated)", "", "text", Errors, Values.Authors)
-	@components.Input("tags", "Tags (comma separated)", "", "text", Errors, Values.Tags)
-	@components.Input("translators", "Translators (comma separated)", "", "text", Errors, Values.Translators)
-	@components.Input("narrators", "Narrators (comma separated)", "", "text", Errors, Values.Narrators)
-	@components.Input("summary", "Summary", "", "textarea", Errors, Values.Summary)
-	<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-		@components.Input("isbn10", "ISBN10", "", "text", Errors, Values.ISBN10)
-		@components.Input("isbn13", "ISBN13", "", "text", Errors, Values.ISBN13)
-	</div>
-	@components.Input("language", "Language", "ISO code", "text", Errors, Values.Language)
-	<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-		@components.Input("publisher", "Publisher", "", "text", Errors, Values.Publisher)
-		@components.Input("publish_date", "Publish Date", "YYYY, YYYY-MM or YYYY-MM-DD", "text", Errors, Values.PublishDate)
-		@components.Input("page_count", "Page Count", "", "number", Errors, Values.PageCount)
-	</div>
-	<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-		@components.Input("series_name", "Series Name", "", "text", Errors, Values.SeriesName)
-		@components.Input("series_number", "Series Number", "", "number", Errors, Values.SeriesNumber)
-	</div>
-	<div class="space-y-3">
-		if Values.Cover != "" {
-			<input type="hidden" name="cover" value={ Values.Cover }/>
-			<div class="flex items-end gap-4">
-				<img src={ "/covers/" + Values.Cover } alt="Current cover" class="h-40 rounded-md shadow-sm"/>
-				<label class="flex items-center gap-2 text-sm">
-					<input type="checkbox" name="remove_cover" value="true"/>
-					Remove cover
-				</label>
-			</div>
+		if data.Op == Edit {
+			hx-put={ c.U("/book/", data.BookID, "/edit") }
+		} else {
+			hx-post="/add_book"
 		}
-		@components.Input("cover_url", "Cover URL", "Downloaded when you save", "url", Errors, Values.CoverURL)
-		<div>
-			<label for="cover_file" class="text-foreground2 mb-1 block text-sm font-medium">Or upload an image</label>
-			<input
-				type="file"
-				id="cover_file"
-				name="cover_file"
-				accept="image/jpeg,image/png,image/webp,image/gif"
-				class="text-sm"
-			/>
-			if msg, ok := Errors["cover_file"]; ok {
-				<p class="text-red mt-1 text-sm">{ msg }</p>
-			}
+		hx-swap="outerHTML"
+	>
+		@fields(data.Values, data.Errors)
+		<button type="submit" class={ c.Btn("blue") + " w-full" }>Save</button>
+	</form>
+}
+
+templ fields(v BookFormValues, e map[string]string) {
+	@c.Input("title", "Title", "", "text", e, v.Title)
+	@c.Input("authors", "Authors (comma separated)", "", "text", e, v.Authors)
+	@c.Input("tags", "Tags (comma separated)", "", "text", e, v.Tags)
+	@c.Input("translators", "Translators (comma separated)", "", "text", e, v.Translators)
+	@c.Input("narrators", "Narrators (comma separated)", "", "text", e, v.Narrators)
+	@c.Input("summary", "Summary", "", "textarea", e, v.Summary)
+	<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+		@c.Input("isbn10", "ISBN10", "", "text", e, v.ISBN10)
+		@c.Input("isbn13", "ISBN13", "", "text", e, v.ISBN13)
+		@c.Input("language", "Language", "ISO code", "text", e, v.Language)
+		@c.Input("publisher", "Publisher", "", "text", e, v.Publisher)
+		@c.Input("publish_date", "Publish Date", "YYYY, YYYY-MM or YYYY-MM-DD", "text", e, v.PublishDate)
+		@c.Input("page_count", "Page Count", "", "number", e, v.PageCount)
+		@c.Input("series_name", "Series Name", "", "text", e, v.SeriesName)
+		@c.Input("series_number", "Series Number", "", "number", e, v.SeriesNumber)
+	</div>
+	if v.Cover != "" {
+		<input type="hidden" name="cover" value={ v.Cover }/>
+		<div class="flex items-end gap-4">
+			<img src={ "/covers/" + v.Cover } alt="Current cover" class="h-40 rounded-md shadow-sm"/>
+			<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remove_cover" value="true"/> Remove cover</label>
 		</div>
+	}
+	@c.Input("cover_url", "Cover URL", "Downloaded when you save", "url", e, v.CoverURL)
+	<div>
+		<label for="cover_file" class="mb-1 block text-sm font-medium">Or upload an image</label>
+		<input type="file" id="cover_file" name="cover_file" accept="image/jpeg,image/png,image/webp,image/gif" class="text-sm"/>
+		if e["cover_file"] != "" {
+			<p class="text-red mt-1 text-sm">{ e["cover_file"] }</p>
+		}
 	</div>
 }

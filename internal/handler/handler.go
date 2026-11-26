@@ -83,13 +83,22 @@ func HxRedirect(c echo.Context, path string) error {
 	return c.NoContent(http.StatusOK)
 }
 
-// idParam parses a numeric path parameter, failing with 400.
-func idParam(c echo.Context, name string) (int64, error) {
-	id, err := strconv.ParseInt(c.Param(name), 10, 64)
-	if err != nil || id <= 0 {
-		return 0, echo.NewHTTPError(http.StatusBadRequest, "Invalid "+name)
+// WithID adapts a handler taking the numeric :id path parameter (400 if bad).
+func WithID(f func(echo.Context, int64) error) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+		if err != nil || id <= 0 {
+			return echo.NewHTTPError(http.StatusBadRequest, "Invalid id")
+		}
+		return f(c, id)
 	}
-	return id, nil
+}
+
+func bind(c echo.Context, v any) error {
+	if c.Bind(v) != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
+	}
+	return nil
 }
 
 // ErrorHandler maps errors to responses: sql.ErrNoRows is 404, echo.HTTPError

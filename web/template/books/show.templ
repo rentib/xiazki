@@ -2,7 +2,7 @@ package books
 
 import (
 	"xiazki/internal/model"
-	"xiazki/web/template/components"
+	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
 
@@ -24,7 +24,7 @@ var statuses = []struct{ Value, Label string }{
 templ Show(data Data) {
 	@layout.Base("Books") {
 		@Search(data)
-		@components.BookList(data.Books)
+		@c.BookList(data.Books)
 	}
 }
 
@@ -45,12 +45,12 @@ templ Search(data Data) {
 			value={ data.Query }
 			placeholder="Search title, author, series or ISBN"
 			aria-label="Search books"
-			class="bg-background border-gray focus:border-blue-light focus:ring-blue-light block w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2"
+			class={ c.Field }
 		/>
 		<select
 			name="status"
 			aria-label="Reading status"
-			class="bg-background border-gray focus:border-blue-light focus:ring-blue-light rounded-md border px-3 py-2 focus:outline-none focus:ring-2 sm:w-48"
+			class={ c.Field + " sm:w-48" }
 		>
 			for _, s := range statuses {
 				<option value={ s.Value } selected?={ s.Value == data.Status }>{ s.Label }</option>

@@ -151,41 +151,44 @@ func (h *Handler) GetRegister(c echo.Context) error {
 	return Render(c, auth.Show(data))
 }
 
-func (h *Handler) PostRegister(c echo.Context) error {
-	var form AuthForm
-	if err := c.Bind(&form); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
+// createUser binds and validates a username/password form and creates the
+// user. Validation problems come back as form errors (u is then nil).
+func (h *Handler) createUser(c echo.Context) (u *model.User, form AuthForm, errs map[string]string, err error) {
+	if err = bind(c, &form); err != nil {
+		return
 	}
-	data := auth.Data{
-		Op:     auth.Register,
-		Values: map[string]string{"username": form.Username},
-		Errors: map[string]string{},
-	}
+	errs = map[string]string{}
 	if msg := model.ValidateUsername(form.Username); msg != "" {
-		data.Errors["username"] = msg
+		errs["username"] = msg
 	}
 	if msg := model.ValidatePassword(form.Password); msg != "" {
-		data.Errors["password"] = msg
+		errs["password"] = msg
 	}
+	if len(errs) > 0 {
+		return
+	}
+	u = &model.User{Username: form.Username}
+	if err = u.SetPassword(form.Password); err != nil {
+		return
+	}
+	if err = h.db.CreateUser(c.Request().Context(), u); errors.Is(err, database.ErrConflict) {
+		u, err, errs["username"] = nil, nil, "Username already taken"
+	}
+	return
+}
+
+func (h *Handler) PostRegister(c echo.Context) error {
 	if open, err := h.registrationOpen(c); err != nil {
 		return err
 	} else if !open {
-		data.Errors["username"] = "Registration is closed"
+		return Render(c, auth.Form(auth.Data{Op: auth.Register, Errors: map[string]string{"username": "Registration is closed"}}))
 	}
-	if len(data.Errors) > 0 {
-		return Render(c, auth.Form(data))
-	}
-
-	u := &model.User{Username: form.Username}
-	if err := u.SetPassword(form.Password); err != nil {
+	u, form, errs, err := h.createUser(c)
+	if err != nil {
 		return err
 	}
-	if err := h.db.CreateUser(c.Request().Context(), u); err != nil {
-		if errors.Is(err, database.ErrConflict) {
-			data.Errors["username"] = "Username already taken"
-			return Render(c, auth.Form(data))
-		}
-		return err
+	if u == nil {
+		return Render(c, auth.Form(auth.Data{Op: auth.Register, Values: map[string]string{"username": form.Username}, Errors: errs}))
 	}
 	if err := h.startSession(c, u); err != nil {
 		return err
@@ -195,8 +198,8 @@ func (h *Handler) PostRegister(c echo.Context) error {
 
 func (h *Handler) PostLogin(c echo.Context) error {
 	var form AuthForm
-	if err := c.Bind(&form); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
+	if err := bind(c, &form); err != nil {
+		return err
 	}
 	u, err := h.db.UserByName(c.Request().Context(), form.Username)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -235,8 +238,8 @@ func (h *Handler) GetProfile(c echo.Context) error {
 func (h *Handler) PostUserChangePassword(c echo.Context) error {
 	user := currentUser(c)
 	var v profile.ChangePasswordFormValues
-	if err := c.Bind(&v); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
+	if err := bind(c, &v); err != nil {
+		return err
 	}
 	if errs := v.Validate(user); len(errs) > 0 {
 		// don't echo passwords back into the form
@@ -246,7 +249,7 @@ func (h *Handler) PostUserChangePassword(c echo.Context) error {
 		return err
 	}
 	ctx := c.Request().Context()
-	if err := h.db.UpdatePassword(ctx, user); err != nil {
+	if err := h.db.UpdateUser(ctx, user, "password"); err != nil {
 		return err
 	}
 	// log out everywhere else
@@ -264,7 +267,7 @@ func (h *Handler) PostUserTheme(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid theme")
 	}
 	user.Palette, user.Mode = palette, mode
-	if err := h.db.UpdateTheme(c.Request().Context(), user); err != nil {
+	if err := h.db.UpdateUser(c.Request().Context(), user, "palette", "mode"); err != nil {
 		return err
 	}
 	c.Response().Header().Set("HX-Refresh", "true")

@@ -40,30 +40,16 @@ func (h *Handler) GetBooks(c echo.Context) error {
 	return Render(c, books.Show(books.Data{Books: b, Query: f.Query, Status: f.Status}))
 }
 
-func (h *Handler) GetPerson(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) GetPerson(c echo.Context, id int64) error {
 	ctx, user := c.Request().Context(), currentUser(c)
 	p, b, err := h.db.GetPerson(ctx, id, user.ID)
 	if err != nil {
 		return err
 	}
-	data := author.Data{Person: p, Books: b}
-	if user.IsAdmin() {
-		if data.People, err = h.db.ListPeople(ctx, id); err != nil {
-			return err
-		}
-	}
-	return Render(c, author.Show(data))
+	return Render(c, author.Show(author.Data{Person: p, Books: b}))
 }
 
-func (h *Handler) GetBook(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) GetBook(c echo.Context, id int64) error {
 	b, err := h.db.GetBook(c.Request().Context(), id, currentUser(c).ID)
 	if err != nil {
 		return err
@@ -71,11 +57,7 @@ func (h *Handler) GetBook(c echo.Context) error {
 	return Render(c, book.Show(book.Data{Book: *b}))
 }
 
-func (h *Handler) DeleteBook(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) DeleteBook(c echo.Context, id int64) error {
 	if _, err := h.db.NewDelete().Model((*model.Book)(nil)).Where("id = ?", id).Exec(c.Request().Context()); err != nil {
 		return err
 	}
@@ -89,11 +71,7 @@ func (h *Handler) GetAddBook(c echo.Context) error {
 	return Render(c, add_book.Show(add_book.Data{Op: add_book.Add}))
 }
 
-func (h *Handler) GetBookEdit(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) GetBookEdit(c echo.Context, id int64) error {
 	b, err := h.db.GetBook(c.Request().Context(), id, uuid.Nil)
 	if err != nil {
 		return err
@@ -102,12 +80,7 @@ func (h *Handler) GetBookEdit(c echo.Context) error {
 }
 
 func (h *Handler) PostAddBook(c echo.Context) error { return h.saveBook(c, add_book.Add, 0) }
-
-func (h *Handler) PutBookEdit(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) PutBookEdit(c echo.Context, id int64) error {
 	return h.saveBook(c, add_book.Edit, id)
 }
 
@@ -115,8 +88,8 @@ func (h *Handler) PutBookEdit(c echo.Context) error {
 // re-rendering the form on validation errors.
 func (h *Handler) saveBook(c echo.Context, op add_book.Operation, id int64) error {
 	var v add_book.BookFormValues
-	if err := c.Bind(&v); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
+	if err := bind(c, &v); err != nil {
+		return err
 	}
 	data := add_book.Data{Op: op, BookID: id, Errors: v.Validate()}
 	if len(data.Errors) == 0 {
@@ -146,10 +119,7 @@ func (h *Handler) saveBook(c echo.Context, op add_book.Operation, id int64) erro
 		}
 		data.Errors["isbn13"] = "A book with this ISBN already exists"
 	}
-	if op == add_book.Edit {
-		return Render(c, add_book.FormEdit(data))
-	}
-	return Render(c, add_book.FormAdd(data))
+	return Render(c, add_book.Form(data))
 }
 
 // resolveCover sets v.Cover from, in order: an uploaded file, the cover URL
@@ -202,11 +172,7 @@ func (h *Handler) GetCover(c echo.Context) error {
 
 // ---- reviews ----
 
-func (h *Handler) GetBookOpinions(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) GetBookOpinions(c echo.Context, id int64) error {
 	ctx, uid := c.Request().Context(), currentUser(c).ID
 	b, err := h.db.GetBook(ctx, id, uid)
 	if err != nil {
@@ -223,15 +189,7 @@ func (h *Handler) GetBookOpinions(c echo.Context) error {
 	return Render(c, opinions.Show(opinions.Data{Book: b, UserReview: own, OtherReviews: others, Stats: stats}))
 }
 
-func (h *Handler) GetBookStats(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
-	return h.renderStats(c, id)
-}
-
-func (h *Handler) renderStats(c echo.Context, bookID int64) error {
+func (h *Handler) GetBookStats(c echo.Context, bookID int64) error {
 	stats, err := h.db.ReviewStats(c.Request().Context(), bookID, currentUser(c).ID)
 	if err != nil {
 		return err
@@ -240,30 +198,24 @@ func (h *Handler) renderStats(c echo.Context, bookID int64) error {
 }
 
 // postReview upserts the user's rating (and opinion if withOpinion).
-func (h *Handler) postReview(c echo.Context, withOpinion bool) (int64, error) {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return 0, err
-	}
+func (h *Handler) postReview(c echo.Context, id int64, withOpinion bool) error {
 	rating, err := strconv.ParseInt(c.FormValue("rating"), 10, 64)
 	if err != nil || rating < 0 || rating > 10 {
-		return 0, echo.NewHTTPError(http.StatusBadRequest, "Invalid rating")
+		return echo.NewHTTPError(http.StatusBadRequest, "Invalid rating")
 	}
 	r := &model.Review{UserID: currentUser(c).ID, BookID: id, Rating: rating, Opinion: c.FormValue("opinion")}
-	return id, h.db.UpsertReview(c.Request().Context(), r, withOpinion)
+	return h.db.UpsertReview(c.Request().Context(), r, withOpinion)
 }
 
-func (h *Handler) PostBookRate(c echo.Context) error {
-	id, err := h.postReview(c, false)
-	if err != nil {
+func (h *Handler) PostBookRate(c echo.Context, id int64) error {
+	if err := h.postReview(c, id, false); err != nil {
 		return err
 	}
-	return h.renderStats(c, id)
+	return h.GetBookStats(c, id)
 }
 
-func (h *Handler) PostBookReview(c echo.Context) error {
-	id, err := h.postReview(c, true)
-	if err != nil {
+func (h *Handler) PostBookReview(c echo.Context, id int64) error {
+	if err := h.postReview(c, id, true); err != nil {
 		return err
 	}
 	return HxRedirect(c, bookURL(id)+"/opinions")
@@ -271,22 +223,14 @@ func (h *Handler) PostBookReview(c echo.Context) error {
 
 // ---- events ----
 
-func (h *Handler) GetBookAddEvent(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) GetBookAddEvent(c echo.Context, id int64) error {
 	return Render(c, book.AddEventModal(id))
 }
 
-func (h *Handler) PostBookAddEvent(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) PostBookAddEvent(c echo.Context, id int64) error {
 	var v book.EventFormValues
-	if err := c.Bind(&v); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
+	if err := bind(c, &v); err != nil {
+		return err
 	}
 	e, err := v.ToEvent()
 	if err != nil {
@@ -301,16 +245,17 @@ func (h *Handler) PostBookAddEvent(c echo.Context) error {
 	return HxRedirect(c, bookURL(id))
 }
 
-func (h *Handler) PostBookToRead(c echo.Context) error   { return h.setToRead(c, true) }
-func (h *Handler) DeleteBookToRead(c echo.Context) error { return h.setToRead(c, false) }
+func (h *Handler) PostBookToRead(c echo.Context, id int64) error {
+	return h.setToRead(c, id, true)
+}
+
+func (h *Handler) DeleteBookToRead(c echo.Context, id int64) error {
+	return h.setToRead(c, id, false)
+}
 
 // setToRead toggles the book on the user's to-read shelf and re-renders the
 // shelf button.
-func (h *Handler) setToRead(c echo.Context, on bool) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) setToRead(c echo.Context, id int64, on bool) error {
 	ctx, user := c.Request().Context(), currentUser(c)
 	if _, err := h.db.GetBook(ctx, id, user.ID); err != nil {
 		return err
@@ -318,18 +263,10 @@ func (h *Handler) setToRead(c echo.Context, on bool) error {
 	if err := h.db.SetToRead(ctx, user.ID, id, on); err != nil {
 		return err
 	}
-	b, err := h.db.GetBook(ctx, id, user.ID)
-	if err != nil {
-		return err
-	}
-	return Render(c, book.ToReadButton(book.Data{Book: *b}))
+	return Render(c, book.ToReadButton(id, on))
 }
 
-func (h *Handler) DeleteEvent(c echo.Context) error {
-	id, err := idParam(c, "id")
-	if err != nil {
-		return err
-	}
+func (h *Handler) DeleteEvent(c echo.Context, id int64) error {
 	if err := h.db.DeleteEvent(c.Request().Context(), id, currentUser(c).ID); err != nil {
 		return err
 	}

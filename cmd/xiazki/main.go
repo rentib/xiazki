@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -20,30 +21,24 @@ import (
 	"golang.org/x/time/rate"
 )
 
+func env(key, def string) string { return cmp.Or(os.Getenv(key), def) }
+
 func main() {
-	if os.Getenv("APP_ENV") != "prod" {
+	prod := os.Getenv("APP_ENV") == "prod"
+	if !prod {
 		if err := godotenv.Load(); err != nil {
 			log.Printf("Warning: .env file not found: %v", err)
 		}
 	}
 
-	dbPath := os.Getenv("DB_PATH")
-	if dbPath == "" {
-		dbPath = "xiazki.db"
-	}
-	database, err := database.InitDB(dbPath)
+	database, err := database.InitDB(env("DB_PATH", "xiazki.db"))
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer func() { _ = database.Close() }()
 
-	prod := os.Getenv("APP_ENV") == "prod"
-	coversDir := os.Getenv("COVERS_DIR")
-	if coversDir == "" {
-		coversDir = "covers"
-	}
 	h, err := handler.NewHandler(database, handler.Config{
-		CoversDir:         coversDir,
+		CoversDir:         env("COVERS_DIR", "covers"),
 		GoogleBooksAPIKey: os.Getenv("GOOGLE_BOOKS_API_KEY"),
 		SecureCookies:     prod,
 		OpenRegistration:  os.Getenv("REGISTRATION") == "open",
@@ -58,17 +53,12 @@ func main() {
 
 	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
 		LogStatus: true,
-		LogURI:    true,
-		Skipper: func(c echo.Context) bool {
-			return c.Request().RequestURI == "/favicon.ico"
-		},
-		BeforeNextFunc: func(c echo.Context) {},
 		LogValuesFunc: func(c echo.Context, v middleware.RequestLoggerValues) error {
 			fmt.Printf("[%v %v: %v]\n", c.Request().Method, c.Request().RequestURI, v.Status)
 			return nil
 		},
 	}))
-	if os.Getenv("APP_ENV") != "prod" {
+	if !prod {
 		// Never let the browser cache anything in dev, so live reloads
 		// always pick up fresh CSS/JS and HTML.
 		e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
@@ -104,7 +94,7 @@ func main() {
 	))
 	// Middleware is attached per route: empty-prefix groups in echo add
 	// catch-all routes that would turn unknown URLs into 400/403 instead of 404.
-	auth, hx, admin := h.RequireAuth, h.RequireHX, h.RequireAdmin
+	auth, hx, admin, withID := h.RequireAuth, h.RequireHX, h.RequireAdmin, handler.WithID
 
 	e.GET("/login", h.GetLogin)
 	e.POST("/login", h.PostLogin, authLimit)
@@ -115,11 +105,11 @@ func main() {
 	// full pages
 	e.GET("/", h.GetBooks, auth)
 	e.GET("/books", h.GetBooks, auth)
-	e.GET("/book/:id", h.GetBook, auth)
-	e.GET("/book/:id/opinions", h.GetBookOpinions, auth)
-	e.GET("/book/:id/edit", h.GetBookEdit, auth)
+	e.GET("/book/:id", withID(h.GetBook), auth)
+	e.GET("/book/:id/opinions", withID(h.GetBookOpinions), auth)
+	e.GET("/book/:id/edit", withID(h.GetBookEdit), auth)
 	e.GET("/add_book", h.GetAddBook, auth)
-	e.GET("/person/:id", h.GetPerson, auth)
+	e.GET("/person/:id", withID(h.GetPerson), auth)
 	e.GET("/profile", h.GetProfile, auth)
 	e.GET("/admin", h.GetAdmin, auth, admin)
 	e.GET("/covers/:name", h.GetCover, auth)
@@ -129,19 +119,18 @@ func main() {
 	e.GET("/add_book/autofill", h.GetAddBookAutofill, auth, hx)
 	upload := middleware.BodyLimit("12M") // cover images are capped at 10 MB
 	e.POST("/add_book", h.PostAddBook, auth, hx, upload)
-	e.PUT("/book/:id/edit", h.PutBookEdit, auth, hx, upload)
-	e.DELETE("/book/:id", h.DeleteBook, auth, hx, admin)
-	e.GET("/book/:id/stats", h.GetBookStats, auth, hx)
-	e.POST("/book/:id/rate", h.PostBookRate, auth, hx)
-	e.POST("/book/:id/review", h.PostBookReview, auth, hx)
-	e.GET("/book/:id/add_event", h.GetBookAddEvent, auth, hx)
-	e.POST("/book/:id/add_event", h.PostBookAddEvent, auth, hx)
-	e.DELETE("/event/:id", h.DeleteEvent, auth, hx)
-	e.POST("/book/:id/to_read", h.PostBookToRead, auth, hx)
-	e.DELETE("/book/:id/to_read", h.DeleteBookToRead, auth, hx)
+	e.PUT("/book/:id/edit", withID(h.PutBookEdit), auth, hx, upload)
+	e.DELETE("/book/:id", withID(h.DeleteBook), auth, hx, admin)
+	e.GET("/book/:id/stats", withID(h.GetBookStats), auth, hx)
+	e.POST("/book/:id/rate", withID(h.PostBookRate), auth, hx)
+	e.POST("/book/:id/review", withID(h.PostBookReview), auth, hx)
+	e.GET("/book/:id/add_event", withID(h.GetBookAddEvent), auth, hx)
+	e.POST("/book/:id/add_event", withID(h.PostBookAddEvent), auth, hx)
+	e.DELETE("/event/:id", withID(h.DeleteEvent), auth, hx)
+	e.POST("/book/:id/to_read", withID(h.PostBookToRead), auth, hx)
+	e.DELETE("/book/:id/to_read", withID(h.DeleteBookToRead), auth, hx)
 	e.POST("/user/change_password", h.PostUserChangePassword, auth, hx)
 	e.POST("/user/theme", h.PostUserTheme, auth, hx)
-	e.POST("/person/:id/merge", h.PostPersonMerge, auth, hx, admin)
 	e.POST("/admin/users", h.PostAdminUser, auth, hx, admin)
 	e.POST("/admin/users/:id/disabled", h.PostAdminUserDisabled, auth, hx, admin)
 
@@ -153,11 +142,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
-		addr := os.Getenv("ADDR")
-		if addr == "" {
-			addr = ":8080"
-		}
-		if err := e.Start(addr); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := e.Start(env("ADDR", ":8080")); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
 	}()

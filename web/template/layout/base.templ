@@ -66,10 +66,8 @@ templ Base(Title string) {
 		>
 			<nav class="bg-background1 text-foreground1 border-b shadow-sm">
 				<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-					<div class="flex h-16 justify-between">
-						<div class="flex items-center">
-							<a href="/books" class="hover:text-foreground2 text-xl font-bold">xiazki</a>
-						</div>
+					<div class="flex h-16 items-center justify-between">
+						<a href="/books" class="hover:text-foreground2 text-xl font-bold">xiazki</a>
 						if user := User(ctx); user != nil {
 							<div class="flex items-center space-x-4">
 								<a href="/books" class="hover:underline">Books</a>
@@ -90,41 +88,17 @@ templ Base(Title string) {
 }
 
 templ profile(user *model.User) {
-	// TODO: improve styling
-	<div class="relative inline-block text-center">
-		<button
-			data-toggle="profile-menu"
-			class="bg-background0 text-foreground0 hover:bg-background2 flex h-8 w-8 items-center justify-center rounded-full font-semibold"
-		>
+	{{ item := "text-card-foreground hover:bg-background block px-4 py-2" }}
+	<div class="relative">
+		<button data-toggle="profile-menu" class="bg-background0 text-foreground0 hover:bg-background2 flex h-8 w-8 items-center justify-center rounded-full font-semibold">
 			{ initial(user.Username) }
 		</button>
-		<div
-			id="profile-menu"
-			class="bg-card border-gray absolute right-0 z-50 mt-2 hidden w-40 origin-top-right rounded-md border shadow-lg"
-		>
-			<div class="py-1">
-				<a
-					class="bg-card text-card-foreground hover:bg-background block px-4  py-2"
-					href="/profile"
-				>
-					Profile
-				</a>
-				if user.IsAdmin() {
-					<a
-						class="bg-card text-card-foreground hover:bg-background block px-4  py-2"
-						href="/admin"
-					>
-						Admin
-					</a>
-				}
-				<div class="my-1 border-t"></div>
-				<a
-					hx-post="/logout"
-					class="bg-card text-card-foreground hover:bg-background block px-4  py-2"
-				>
-					Sign out
-				</a>
-			</div>
+		<div id="profile-menu" class="bg-card border-gray absolute right-0 z-50 mt-2 hidden w-40 rounded-md border py-1 shadow-lg">
+			<a class={ item } href="/profile">Profile</a>
+			if user.IsAdmin() {
+				<a class={ item } href="/admin">Admin</a>
+			}
+			<a class={ item + " border-t" } hx-post="/logout">Sign out</a>
 		</div>
 	</div>
 }

@@ -108,7 +108,7 @@ func (f *Fetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, error)
 		wg.Go(func() {
 			var a author
 			if err := httpjson.Get(ctx, f.BaseURL+k.Key+".json", &a); err == nil && a.Name != "" {
-				people[i] = &model.Person{Name: strings.TrimSpace(a.Name), OLKey: strings.TrimPrefix(k.Key, "/authors/")}
+				people[i] = &model.Person{Name: strings.TrimSpace(a.Name)}
 			}
 		})
 	}

@@ -2,7 +2,7 @@ package profile
 
 import (
 	"xiazki/internal/model"
-	"xiazki/web/template/components"
+	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
 
@@ -42,54 +42,25 @@ type Data struct {
 
 templ Show(data Data) {
 	@layout.Base("Profile") {
-		<div class="flex items-center justify-center px-4 py-4 sm:px-6 lg:px-8">
-			<div class="w-full max-w-lg space-y-6">
-				<div class="bg-card text-card-foreground border-gray rounded-md border p-6">
-					<div class="flex items-center space-x-4">
-						<div>
-							<h3 class="font-medium ">{ data.User.Username }</h3>
-							<p class="text-foreground3 text-sm">Joined { data.User.CreatedAt.Format("Jan 2006") }</p>
-						</div>
-					</div>
-				</div>
-				@ThemeForm(data.User)
-				@ChangePasswordForm(data)
+		<div class="mx-auto w-full max-w-lg space-y-6 p-4">
+			<div class={ c.Card }>
+				<h3 class="font-medium">{ data.User.Username }</h3>
+				<p class="text-foreground3 text-sm">Joined { data.User.CreatedAt.Format("Jan 2006") }</p>
 			</div>
+			<form class={ c.Card + " grid gap-4 sm:grid-cols-2" } hx-post="/user/theme" hx-trigger="change">
+				@c.Dropdown("palette", "Palette", model.Palettes, data.User.Palette)
+				@c.Dropdown("mode", "Mode", model.Modes, data.User.Mode)
+			</form>
+			@ChangePasswordForm(data)
 		</div>
 	}
 }
 
 templ ChangePasswordForm(data Data) {
-	{{ Values := data.Values }}
-	{{ Errors := data.Errors }}
-	<form
-		class="bg-background-soft border-gray space-y-4 rounded-md border p-6"
-		hx-post="/user/change_password"
-		hx-target="this"
-		hx-swap="outerHTML"
-	>
-		@components.Input("current_password", "", "Current password", "password", Errors, Values.CurrentPassword)
-		@components.Input("new_password", "", "New password", "password", Errors, Values.NewPassword)
-		@components.Input("confirm_password", "", "Confirm new password", "password", Errors, Values.ConfirmPassword)
-		<div>
-			<button
-				type="submit"
-				class="bg-blue hover:bg-blue-light focus:ring-blue-light text-background w-full rounded-md px-4 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2"
-			>
-				Update Password
-			</button>
-		</div>
+	<form class={ c.Card + " space-y-4" } hx-post="/user/change_password" hx-swap="outerHTML">
+		@c.Input("current_password", "", "Current password", "password", data.Errors, data.Values.CurrentPassword)
+		@c.Input("new_password", "", "New password", "password", data.Errors, data.Values.NewPassword)
+		@c.Input("confirm_password", "", "Confirm new password", "password", data.Errors, data.Values.ConfirmPassword)
+		<button type="submit" class={ c.Btn("blue") + " w-full" }>Update Password</button>
 	</form>
 }
-
-templ ThemeForm(user *model.User) {
-	<form
-		class="bg-background-soft border-gray grid gap-4 rounded-md border p-6 sm:grid-cols-2"
-		hx-post="/user/theme"
-		hx-trigger="change"
-	>
-		@components.Dropdown("palette", "Palette", model.Palettes, user.Palette)
-		@components.Dropdown("mode", "Mode", model.Modes, user.Mode)
-	</form>
-}
-

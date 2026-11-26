@@ -1,7 +1,7 @@
 package auth
 
 import (
-	"xiazki/web/template/components"
+	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
 
@@ -30,11 +30,7 @@ templ Show(data Data) {
 	@layout.Base(title[data.Op]) {
 		<div class="flex min-h-full items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
 			<div class="w-full max-w-md space-y-8">
-				<div>
-					<h2 class="mt-6 text-center text-3xl font-extrabold">
-						{ msg[data.Op] }
-					</h2>
-				</div>
+				<h2 class="mt-6 text-center text-3xl font-extrabold">{ msg[data.Op] }</h2>
 				@Form(data)
 				<div class="text-center">
 					<a href={ href[data.Op] } class="text-blue hover:text-blue-light">
@@ -54,18 +50,10 @@ templ Form(data Data) {
 	<form
 		class="mt-8 space-y-6"
 		hx-post={ post[data.Op] }
-		hx-target="this"
 		hx-swap="outerHTML"
 	>
-		@components.Input("username", "", "Username", "text", data.Errors, data.Values["username"])
-		@components.Input("password", "", "Password", "password", data.Errors, data.Values["password"])
-		<div>
-			<button
-				type="submit"
-				class="bg-blue hover:bg-blue-light focus:ring-blue-light text-background group relative flex w-full justify-center rounded-md border border-transparent px-4 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2"
-			>
-				{ btn[data.Op] }
-			</button>
-		</div>
+		@c.Input("username", "", "Username", "text", data.Errors, data.Values["username"])
+		@c.Input("password", "", "Password", "password", data.Errors, data.Values["password"])
+		<button type="submit" class={ c.Btn("blue") + " w-full" }>{ btn[data.Op] }</button>
 	</form>
 }

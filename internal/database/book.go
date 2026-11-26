@@ -3,7 +3,6 @@ package database
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -110,12 +109,8 @@ func (db *DB) ListBooks(ctx context.Context, userID uuid.UUID, filter func(*bun.
 // GetBook loads a book with people and tags, plus the user's events when
 // userID is not nil. Returns sql.ErrNoRows if missing.
 func (db *DB) GetBook(ctx context.Context, id int64, userID uuid.UUID) (*model.Book, error) {
-	return getBook(ctx, db, id, userID)
-}
-
-func getBook(ctx context.Context, idb bun.IDB, id int64, userID uuid.UUID) (*model.Book, error) {
 	b := &model.Book{ID: id}
-	q := idb.NewSelect().Model(b).WherePK().
+	q := db.NewSelect().Model(b).WherePK().
 		Relation("Credits", creditOrder).Relation("Credits.Person").
 		Relation("Tags")
 	if userID != uuid.Nil {
@@ -162,11 +157,10 @@ func saveRelations(ctx context.Context, tx bun.Tx, book *model.Book) error {
 
 	book.JoinCredits()
 	for _, c := range book.Credits {
-		if err := resolvePerson(ctx, tx, c.Person); err != nil {
+		if err := upsertByName(ctx, tx, c.Person); err != nil {
 			return fmt.Errorf("person %q: %w", c.Person.Name, err)
 		}
 		c.PersonID = c.Person.ID
-		// A name and its alias may both be listed; keep the first.
 		if _, err := tx.NewInsert().Model(c).On("CONFLICT DO NOTHING").Exec(ctx); err != nil {
 			return err
 		}
@@ -182,34 +176,6 @@ func saveRelations(ctx context.Context, tx bun.Tx, book *model.Book) error {
 		}
 	}
 	return nil
-}
-
-// resolvePerson sets p.ID by OpenLibrary key, alias, or name, creating the
-// person if none matches.
-func resolvePerson(ctx context.Context, tx bun.Tx, p *model.Person) error {
-	lookups := []*bun.SelectQuery{
-		tx.NewSelect().Model((*model.PersonAlias)(nil)).Column("person_id").Where("name = ?", p.Name),
-	}
-	if p.OLKey != "" {
-		lookups = append([]*bun.SelectQuery{
-			tx.NewSelect().Model((*model.Person)(nil)).Column("id").Where("ol_key = ?", p.OLKey),
-		}, lookups...)
-	}
-	for _, q := range lookups {
-		err := q.Limit(1).Scan(ctx, &p.ID)
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-	}
-	_, err := tx.NewInsert().Model(p).
-		On("CONFLICT (name) DO UPDATE").
-		Set("ol_key = COALESCE(ol_key, EXCLUDED.ol_key)").
-		Returning("id").
-		Exec(ctx)
-	return err
 }
 
 // upsertByName inserts a row with a unique name (or finds the existing one)
@@ -233,39 +199,6 @@ func (db *DB) GetPerson(ctx context.Context, id int64, userID uuid.UUID) (*model
 	})
 	return p, books, err
 }
-
-// MergePeople moves all credits and aliases of dupID onto keepID, records the
-// duplicate's name as an alias, and deletes the duplicate.
-func (db *DB) MergePeople(ctx context.Context, keepID, dupID int64) error {
-	if keepID == dupID {
-		return errors.New("cannot merge a person into themselves")
-	}
-	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		dup := &model.Person{ID: dupID}
-		if err := tx.NewSelect().Model(dup).WherePK().Scan(ctx); err != nil {
-			return err
-		}
-		stmts := []struct {
-			q    string
-			args []any
-		}{
-			{"UPDATE OR IGNORE book_people SET person_id = ? WHERE person_id = ?", []any{keepID, dupID}},
-			{"UPDATE person_aliases SET person_id = ? WHERE person_id = ?", []any{keepID, dupID}},
-			// delete before copying ol_key/name over: both are UNIQUE
-			{"DELETE FROM people WHERE id = ?", []any{dupID}},
-			{"INSERT INTO person_aliases (name, person_id) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET person_id = EXCLUDED.person_id", []any{dup.Name, keepID}},
-			{"UPDATE people SET ol_key = COALESCE(ol_key, ?), bio = COALESCE(bio, ?) WHERE id = ?", []any{nullStr(dup.OLKey), nullStr(dup.Bio), keepID}},
-		}
-		for _, s := range stmts {
-			if _, err := tx.ExecContext(ctx, s.q, s.args...); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
-func nullStr(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
 
 // UsedCovers lists the cover files referenced by any book.
 func (db *DB) UsedCovers(ctx context.Context) ([]string, error) {

@@ -2,7 +2,7 @@ package admin
 
 import (
 	"xiazki/internal/model"
-	"xiazki/web/template/components"
+	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
 
@@ -25,7 +25,7 @@ templ Show(data Data) {
 // Users is the user table plus the create form; actions re-render it.
 templ Users(data Data) {
 	<div id="admin-users" class="space-y-6">
-		<div class="bg-card border-gray overflow-x-auto rounded-md border">
+		<div class={ c.Card + " overflow-x-auto p-0!" }>
 			<table class="w-full text-left text-sm">
 				<thead class="text-foreground2 border-b">
 					<tr>
@@ -44,7 +44,7 @@ templ Users(data Data) {
 							<td class="px-4 py-2 text-right">
 								if u.ID != data.Me.ID {
 									<button
-										class="border-gray hover:bg-background2 cursor-pointer rounded-md border px-3 py-1"
+										class={ c.Outline("gray") }
 										hx-post={ "/admin/users/" + u.ID.String() + "/disabled" }
 										hx-vals={ templ.JSONString(map[string]bool{"disabled": !u.Disabled}) }
 										hx-target="#admin-users"
@@ -67,20 +67,15 @@ templ Users(data Data) {
 			</table>
 		</div>
 		<form
-			class="bg-card border-gray space-y-4 rounded-md border p-6"
+			class={ c.Card + " space-y-4" }
 			hx-post="/admin/users"
 			hx-target="#admin-users"
 			hx-swap="outerHTML"
 		>
 			<h2 class="text-lg font-semibold">Create user</h2>
-			@components.Input("username", "Username", "", "text", data.Errors, data.Values["username"])
-			@components.Input("password", "Password", "", "password", data.Errors, "")
-			<button
-				type="submit"
-				class="bg-blue hover:bg-blue-light text-background w-full rounded-md px-4 py-2"
-			>
-				Create
-			</button>
+			@c.Input("username", "Username", "", "text", data.Errors, data.Values["username"])
+			@c.Input("password", "Password", "", "password", data.Errors, "")
+			<button type="submit" class={ c.Btn("blue") + " w-full" }>Create</button>
 		</form>
 	</div>
 }
