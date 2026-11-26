@@ -1,0 +1,132 @@
+package database
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"xiazki/internal/model"
+
+	"github.com/google/uuid"
+)
+
+func newDB(t *testing.T) (*DB, uuid.UUID) {
+	t.Helper()
+	db, err := InitDB(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	u := &model.User{ID: uuid.New(), Username: "u", Password: "x", Role: model.RoleUser}
+	if _, err := db.NewInsert().Model(u).Exec(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return db, u.ID
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSchemaVersion(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v.db")
+	db, err := InitDB(path)
+	must(t, err)
+	_, err = db.Exec("PRAGMA user_version = 999")
+	must(t, err)
+	_ = db.Close()
+	if _, err := InitDB(path); err == nil {
+		t.Fatal("expected schema version mismatch error")
+	}
+}
+
+func TestBookLifecycle(t *testing.T) {
+	db, uid := newDB(t)
+	ctx := context.Background()
+
+	b := &model.Book{
+		Title:       "A",
+		ISBN13:      "9780306406157",
+		Authors:     model.PeopleFromNames("Luke Smith, Jane Doe"),
+		Translators: model.PeopleFromNames("Jane Doe"),
+		Tags:        model.TagsFromNames("x, y"),
+	}
+	must(t, db.InsertBook(ctx, b))
+
+	got, err := db.GetBook(ctx, b.ID, uid)
+	must(t, err)
+	if model.Names(got.Authors) != "Luke Smith, Jane Doe" || model.Names(got.Translators) != "Jane Doe" || len(got.Tags) != 2 {
+		t.Fatalf("unexpected relations: %q %q %d", model.Names(got.Authors), model.Names(got.Translators), len(got.Tags))
+	}
+
+	// duplicate ISBN is a conflict
+	dup := &model.Book{Title: "B", ISBN13: "9780306406157", Authors: model.PeopleFromNames("X")}
+	if err := db.InsertBook(ctx, dup); !errors.Is(err, ErrConflict) {
+		t.Fatalf("expected ErrConflict, got %v", err)
+	}
+
+	// update replaces fields and relations
+	upd := &model.Book{ID: b.ID, Title: "A2", Authors: model.PeopleFromNames("Luke Smith, Smith Luke")}
+	must(t, db.UpdateBook(ctx, upd))
+	got, _ = db.GetBook(ctx, b.ID, uid)
+	if got.Title != "A2" || model.Names(got.Authors) != "Luke Smith, Smith Luke" || len(got.Tags) != 0 || got.ISBN13 != "" {
+		t.Fatalf("update failed: %+v", got)
+	}
+
+	// merge "Smith Luke" into "Luke Smith"; the alias resolves future inserts
+	var keep, gone model.Person
+	must(t, db.NewSelect().Model(&keep).Where("name = ?", "Luke Smith").Scan(ctx))
+	must(t, db.NewSelect().Model(&gone).Where("name = ?", "Smith Luke").Scan(ctx))
+	must(t, db.MergePeople(ctx, keep.ID, gone.ID))
+	b2 := &model.Book{Title: "C", Authors: model.PeopleFromNames("Smith Luke")}
+	must(t, db.InsertBook(ctx, b2))
+	got, _ = db.GetBook(ctx, b2.ID, uid)
+	if got.Authors[0].ID != keep.ID {
+		t.Fatalf("alias not resolved: got person %d, want %d", got.Authors[0].ID, keep.ID)
+	}
+	_, books, err := db.GetPerson(ctx, keep.ID, uid)
+	must(t, err)
+	if len(books) != 2 {
+		t.Fatalf("person has %d books, want 2", len(books))
+	}
+
+	// events and reviews; deleting the book cascades
+	day := func(d int) time.Time { return time.Date(2024, 1, d, 0, 0, 0, 0, time.UTC) }
+	must(t, db.InsertEvent(ctx, &model.Event{UserID: uid, BookID: b.ID, Type: model.EventReading, Date: day(5)}))
+	if err := db.InsertEvent(ctx, &model.Event{UserID: uid, BookID: b.ID, Type: model.EventFinished, Date: day(1)}); !errors.Is(err, ErrEventConflict) {
+		t.Fatalf("expected ErrEventConflict, got %v", err)
+	}
+	must(t, db.InsertEvent(ctx, &model.Event{UserID: uid, BookID: b.ID, Type: model.EventFinished, Date: day(9)}))
+	must(t, db.UpsertReview(ctx, &model.Review{UserID: uid, BookID: b.ID, Rating: 8, Opinion: "good"}, true))
+	must(t, db.UpsertReview(ctx, &model.Review{UserID: uid, BookID: b.ID, Rating: 6}, false))
+	stats, err := db.ReviewStats(ctx, b.ID, uid)
+	must(t, err)
+	if stats.UserRating != 6 || stats.RatingsCount != 1 || stats.OpinionsCount != 1 || stats.RatingsSpread["6"] != 1 {
+		t.Fatalf("unexpected stats: %+v", stats)
+	}
+
+	books, err = db.ListBooks(ctx, uid, nil)
+	must(t, err)
+	if len(books) != 2 || len(books[1].Events) != 2 {
+		t.Fatalf("unexpected list: %d books", len(books))
+	}
+	if err := db.DeleteEvent(ctx, books[1].Events[0].ID, uuid.New()); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("other user deleted event: %v", err)
+	}
+
+	_, err = db.NewDelete().Model((*model.Book)(nil)).Where("id = ?", b.ID).Exec(ctx)
+	must(t, err)
+	for _, table := range []string{"events", "reviews", "book_people", "book_tags"} {
+		var n int
+		must(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE book_id = ?", b.ID).Scan(&n))
+		if n != 0 {
+			t.Errorf("%s: %d rows left after book delete", table, n)
+		}
+	}
+}

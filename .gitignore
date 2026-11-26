@@ -1,6 +1,6 @@
 node_modules/
 tmp/
-xiazki.db
+xiazki.db*
 /xiazki
 *_templ.txt
 web/static/css/tailwind.css

@@ -33,7 +33,7 @@ templ BookCard(book *model.Book) {
 			<div class="mb-4">
 				<div class="flex flex-wrap justify-center gap-x-1 text-center">
 					for i, author := range book.Authors {
-						<a href={ "/author/" + strconv.FormatInt(author.ID, 10) } class="text-foreground2 hover:text-blue text-sm transition-colors duration-200 hover:underline">
+						<a href={ "/person/" + strconv.FormatInt(author.ID, 10) } class="text-foreground2 hover:text-blue text-sm transition-colors duration-200 hover:underline">
 							{ author.Name }
 						</a>
 						if i < len(book.Authors)-1 {

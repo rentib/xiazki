@@ -28,7 +28,7 @@ func main() {
 		}
 	}
 
-	database, err := database.InitDB()
+	database, err := database.InitDB("xiazki.db")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func main() {
 	protected.Use(h.RequireAuth)
 	protected.GET("/", h.GetBooks)
 	protected.GET("/books", h.GetBooks)
-	protected.GET("/author/:id", h.GetAuthor)
+	protected.GET("/person/:id", h.GetPerson)
 	protected.GET("/add_book", h.GetAddBook)
 	protected.GET("/book/:id", h.GetBook)
 	protected.GET("/book/:id/opinions", h.GetBookOpinions)

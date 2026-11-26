@@ -37,7 +37,7 @@ templ Title(data Data) {
 			<h1 class="text-4xl font-bold">{ data.Book.Title }</h1>
 			for i, author := range data.Book.Authors {
 				<a
-					href={ "/author/" + strconv.FormatInt(author.ID, 10) }
+					href={ "/person/" + strconv.FormatInt(author.ID, 10) }
 					class="text-card-foreground text-lg transition-colors duration-200 hover:underline"
 				>
 					{ author.Name }

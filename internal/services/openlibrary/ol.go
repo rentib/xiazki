@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"xiazki/internal/model"
@@ -201,20 +202,8 @@ func (f *Fetcher) GetISBN(isbn string) (*model.Book, error) {
 			}
 			return ""
 		}(),
-		PublishDate: func() time.Time {
-			formats := []string{
-				"2006",
-				"Jan 2006",
-				"Jan 2, 2006",
-			}
-			for _, format := range formats {
-				if t, err := time.Parse(format, edition.PublishDate); err == nil {
-					return t
-				}
-			}
-			return time.Time{}
-		}(),
-		PageCount: edition.NumberOfPages,
+		PublishDate: model.NormalizeDate(edition.PublishDate),
+		PageCount:   edition.NumberOfPages,
 		// SeriesName
 		// SeriesNumber
 		CoverURL: func() string {
@@ -227,26 +216,14 @@ func (f *Fetcher) GetISBN(isbn string) (*model.Book, error) {
 			return ""
 		}(),
 
-		Authors: func() []*model.Author {
-			var result []*model.Author
+		Authors: func() []*model.Person {
+			var result []*model.Person
 			for _, a := range authors {
-				result = append(result, &model.Author{
-					Name: a.Name,
-				})
+				result = append(result, &model.Person{Name: a.Name, OLKey: strings.TrimPrefix(a.Key, "/authors/")})
 			}
 			return result
 		}(),
-		Tags: func() []*model.Tag {
-			var result []*model.Tag
-			for _, subject := range work.Subjects {
-				result = append(result, &model.Tag{
-					Name: subject,
-				})
-			}
-			return result
-		}(),
-		Translators: []*model.Translator{},
-		Narrators:   []*model.Narrator{},
+		Tags: model.TagsFromNames(strings.Join(work.Subjects, ",")),
 	}
 
 	return book, nil

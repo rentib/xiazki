@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"xiazki/internal/model"
@@ -137,22 +138,10 @@ func (f *Fetcher) GetISBN(isbn string) (*model.Book, error) {
 			}
 			return ""
 		}(),
-		Language:  volume.Language,
-		Publisher: volume.Publisher,
-		PublishDate: func() time.Time {
-			formats := []string{
-				"2006",
-				"Jan 2006",
-				"Jan 2, 2006",
-			}
-			for _, format := range formats {
-				if t, err := time.Parse(format, volume.PublishedDate); err == nil {
-					return t
-				}
-			}
-			return time.Time{}
-		}(),
-		PageCount: volume.PageCount,
+		Language:    volume.Language,
+		Publisher:   volume.Publisher,
+		PublishDate: model.NormalizeDate(volume.PublishedDate),
+		PageCount:   volume.PageCount,
 		SeriesName: func() string {
 			if volume.SeriesInfo != nil {
 				return volume.SeriesInfo.ShortSeriesBookTitle
@@ -189,20 +178,8 @@ func (f *Fetcher) GetISBN(isbn string) (*model.Book, error) {
 			return ""
 		}(),
 
-		Authors: func() []*model.Author {
-			var authors []*model.Author
-			for _, name := range volume.Authors {
-				authors = append(authors, &model.Author{Name: name})
-			}
-			return authors
-		}(),
-		Tags: func() []*model.Tag {
-			var tags []*model.Tag
-			for _, category := range volume.Categories {
-				tags = append(tags, &model.Tag{Name: category})
-			}
-			return tags
-		}(),
+		Authors: model.PeopleFromNames(strings.Join(volume.Authors, ",")),
+		Tags:    model.TagsFromNames(strings.Join(volume.Categories, ",")),
 		// Translators:
 		// Narrators:
 	}

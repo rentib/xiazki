@@ -145,8 +145,8 @@ templ MatchItem(Match *model.Book) {
 		<input type="hidden" name="isbn10" value={ Match.ISBN10 }/>
 		<input type="hidden" name="isbn13" value={ Match.ISBN13 }/>
 		<input type="hidden" name="language" value={ Match.Language }/>
-		if !Match.PublishDate.IsZero() {
-			<input type="hidden" name="publish_date" value={ Match.PublishDate.Format("2006-01-02") }/>
+		if Match.PublishDate != "" {
+			<input type="hidden" name="publish_date" value={ Match.PublishDate }/>
 		}
 		<input type="hidden" name="publisher" value={ Match.Publisher }/>
 		<input type="hidden" name="page_count" value={ Match.PageCount }/>
@@ -236,10 +236,10 @@ templ MatchItem(Match *model.Book) {
 							<span class="text-popover-foreground text-xs">{ Match.Publisher }</span>
 						</div>
 					}
-					if !Match.PublishDate.IsZero() {
+					if Match.PublishDate != "" {
 						<div class="flex items-center gap-2">
 							<span class="text-foreground2 text-xs font-medium">Published:</span>
-							<span class="text-popover-foreground text-xs">{ Match.PublishDate.Format("January 2, 2006") }</span>
+							<span class="text-popover-foreground text-xs">{ Match.PublishDateDisplay() }</span>
 						</div>
 					}
 					if Match.Language != "" {

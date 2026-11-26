@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"time"
 
 	"xiazki/internal/model"
 
@@ -12,74 +11,103 @@ import (
 	"github.com/uptrace/bun"
 )
 
-func (db *DB) InsertOrUpdateReview(ctx context.Context, review *model.Review, updateOpinion bool) error {
-	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		var oldReview model.Review
+// UpsertReview sets the user's rating (0 clears it) and, if withOpinion, the
+// opinion text for a book.
+func (db *DB) UpsertReview(ctx context.Context, r *model.Review, withOpinion bool) error {
+	q := db.NewInsert().Model(r).
+		On("CONFLICT (user_id, book_id) DO UPDATE").
+		Set("rating = EXCLUDED.rating").
+		Set("updated_at = current_timestamp")
+	if withOpinion {
+		q = q.Set("opinion = EXCLUDED.opinion")
+	}
+	_, err := q.Exec(ctx)
+	return err
+}
 
-		if err := tx.NewSelect().
-			Model(&oldReview).
-			Where("user_id = ? AND book_id = ?", review.UserID, review.BookID).
-			Limit(1).
-			Scan(ctx); err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				_, err := tx.NewInsert().
-					Model(review).
-					Exec(ctx)
-				return err
-			}
+// GetReviews returns the user's own review (zero value if none) and everyone
+// else's, newest first.
+func (db *DB) GetReviews(ctx context.Context, bookID int64, userID uuid.UUID) (*model.Review, []*model.Review, error) {
+	own := &model.Review{BookID: bookID, UserID: userID}
+	err := db.NewSelect().Model(own).Where("book_id = ? AND user_id = ?", bookID, userID).Scan(ctx)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, err
+	}
+	var others []*model.Review
+	err = db.NewSelect().Model(&others).
+		Where("book_id = ? AND user_id != ?", bookID, userID).
+		Relation("User", func(q *bun.SelectQuery) *bun.SelectQuery { return q.Column("id", "username") }).
+		Order("review.created_at DESC").
+		Scan(ctx)
+	return own, others, err
+}
+
+func (db *DB) ReviewStats(ctx context.Context, bookID int64, userID uuid.UUID) (*model.ReviewStats, error) {
+	var stats model.ReviewStats
+	err := db.NewSelect().
+		TableExpr("reviews").
+		ColumnExpr("COALESCE(MAX(CASE WHEN user_id = ? THEN rating END), 0) AS user_rating", userID).
+		ColumnExpr("COALESCE(AVG(rating), 0.0) AS average_rating").
+		ColumnExpr("COUNT(rating) AS ratings_count").
+		ColumnExpr("COUNT(opinion) AS opinions_count").
+		ColumnExpr(`(SELECT COALESCE(json_group_object(rating, n), '{}') FROM
+			(SELECT rating, COUNT(*) AS n FROM reviews WHERE book_id = ? AND rating IS NOT NULL GROUP BY rating)
+		) AS ratings_spread`, bookID).
+		Where("book_id = ?", bookID).
+		Scan(ctx, &stats)
+	return &stats, err
+}
+
+// ErrEventConflict is returned when an event contradicts existing ones.
+var ErrEventConflict = errors.New("event conflicts with existing events")
+
+// InsertEvent adds a reading/finished/dropped event. A user has at most one
+// start (reading) and one end (finished/dropped) event per book, and the end
+// may not precede the start; a new event replaces the old one of its kind.
+func (db *DB) InsertEvent(ctx context.Context, e *model.Event) error {
+	if !e.Type.Valid() {
+		return errors.New("unknown event type")
+	}
+	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		ends := []model.EventType{model.EventFinished, model.EventDropped}
+		same, other, cmp := ends, []model.EventType{model.EventReading}, "date > ?"
+		if e.Type == model.EventReading {
+			same, other, cmp = other, ends, "date < ?"
+		}
+		mine := func(q *bun.SelectQuery) *bun.SelectQuery {
+			return q.Where("user_id = ? AND book_id = ?", e.UserID, e.BookID)
+		}
+
+		n, err := tx.NewSelect().Model((*model.Event)(nil)).Apply(mine).
+			Where("type IN (?)", bun.In(other)).Where(cmp, e.Date).
+			Count(ctx)
+		if err != nil {
 			return err
 		}
-
-		if 0 <= review.Rating && review.Rating <= 10 {
-			oldReview.Rating = review.Rating
+		if n > 0 {
+			return ErrEventConflict
 		}
-		if updateOpinion {
-			oldReview.Opinion = review.Opinion
-		}
-
-		oldReview.UpdatedAt = time.Now()
-
-		_, err := tx.NewUpdate().
-			Model(&oldReview).
-			WherePK().
+		_, err = tx.NewDelete().Model((*model.Event)(nil)).
+			Where("user_id = ? AND book_id = ?", e.UserID, e.BookID).
+			Where("type IN (?)", bun.In(same)).
 			Exec(ctx)
-
+		if err != nil {
+			return err
+		}
+		_, err = tx.NewInsert().Model(e).Exec(ctx)
 		return err
 	})
 }
 
-func (db *DB) FullReviewStats(ctx context.Context, bookID int64, userID uuid.UUID) (*model.ReviewStats, error) {
-	var stats model.ReviewStats
-	ratingsSpreadCTE := db.NewSelect().
-		Table("reviews").
-		ColumnExpr("rating").
-		ColumnExpr("COUNT(*) AS count").
-		Where("book_id = ?", bookID).
-		Where("rating BETWEEN 1 AND 10").
-		Group("rating")
-	err := db.NewSelect().
-		ColumnExpr("COALESCE(MAX(CASE WHEN user_id = ? THEN rating END), 0) AS user_rating", userID).
-		ColumnExpr("COALESCE(AVG(CASE WHEN rating != 0 THEN CAST(rating AS REAL) END), 0.0) AS average_rating").
-		ColumnExpr("COUNT(CASE WHEN rating != 0 THEN 1 END) AS ratings_count").
-		ColumnExpr("COUNT(CASE WHEN opinion != '' THEN 1 END) AS opinions_count").
-		ColumnExpr(`
-			COALESCE(
-				(SELECT json_object(
-					'1', COALESCE(SUM(CASE WHEN rating = 1 THEN count ELSE 0 END), 0),
-					'2', COALESCE(SUM(CASE WHEN rating = 2 THEN count ELSE 0 END), 0),
-					'3', COALESCE(SUM(CASE WHEN rating = 3 THEN count ELSE 0 END), 0),
-					'4', COALESCE(SUM(CASE WHEN rating = 4 THEN count ELSE 0 END), 0),
-					'5', COALESCE(SUM(CASE WHEN rating = 5 THEN count ELSE 0 END), 0),
-					'6', COALESCE(SUM(CASE WHEN rating = 6 THEN count ELSE 0 END), 0),
-					'7', COALESCE(SUM(CASE WHEN rating = 7 THEN count ELSE 0 END), 0),
-					'8', COALESCE(SUM(CASE WHEN rating = 8 THEN count ELSE 0 END), 0),
-					'9', COALESCE(SUM(CASE WHEN rating = 9 THEN count ELSE 0 END), 0),
-					'10', COALESCE(SUM(CASE WHEN rating = 10 THEN count ELSE 0 END), 0)
-				) FROM (?) AS t), 
-				'{}'
-			) AS ratings_spread`, ratingsSpreadCTE).
-		Table("reviews").
-		Where("book_id = ?", bookID).
-		Scan(ctx, &stats)
-	return &stats, err
+// DeleteEvent deletes the user's event; sql.ErrNoRows if it isn't theirs.
+func (db *DB) DeleteEvent(ctx context.Context, id int64, userID uuid.UUID) error {
+	res, err := db.NewDelete().Model((*model.Event)(nil)).
+		Where("id = ? AND user_id = ?", id, userID).Exec(ctx)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }

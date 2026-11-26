@@ -10,10 +10,12 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
-	"time"
 	"xiazki/internal/model"
+	"xiazki/internal/utils"
 	"xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
@@ -41,151 +43,79 @@ func (b BookFormValues) Validate() map[string]string {
 	if strings.TrimSpace(b.Title) == "" {
 		errors["title"] = "Title is required"
 	}
-	if strings.TrimSpace(b.Authors) == "" {
+	if len(model.SplitNames(b.Authors)) == 0 {
 		errors["authors"] = "At least one author is required"
-	} else {
-		authors := strings.Split(b.Authors, ",")
-		validAuthors := 0
-		for _, author := range authors {
-			if strings.TrimSpace(author) != "" {
-				validAuthors++
-			}
-		}
-		if validAuthors == 0 {
-			errors["authors"] = "At least one valid author is required"
+	}
+	if b.PublishDate != "" {
+		if d := model.NormalizeDate(b.PublishDate); !publishDateRe.MatchString(d) {
+			errors["publish_date"] = "Use YYYY, YYYY-MM or YYYY-MM-DD"
 		}
 	}
-	// TODO: validate ISBN10, ISBN13, PageCount, SeriesNumber, CoverURL
+	for field, v := range map[string]string{"page_count": b.PageCount, "series_number": b.SeriesNumber} {
+		if n, err := strconv.ParseInt(v, 10, 64); v != "" && (err != nil || n < 0) {
+			errors[field] = "Must be a positive number"
+		}
+	}
+	if b.ISBN10 != "" && !utils.IsValidISBN10(b.ISBN10) {
+		errors["isbn10"] = "Invalid ISBN-10"
+	}
+	if b.ISBN13 != "" && !utils.IsValidISBN13(b.ISBN13) {
+		errors["isbn13"] = "Invalid ISBN-13"
+	}
+	if u, err := url.Parse(b.CoverURL); b.CoverURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https")) {
+		errors["cover_url"] = "Must be an http(s) URL"
+	}
 	return errors
 }
 
+var publishDateRe = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
+
 func (b BookFormValues) ToBook() *model.Book {
-	book := &model.Book{}
-
-	// non-zero values only
-	if b.Title != "" {
-		book.Title = b.Title
+	pageCount, _ := strconv.ParseInt(b.PageCount, 10, 64)
+	seriesNumber, _ := strconv.ParseInt(b.SeriesNumber, 10, 64)
+	return &model.Book{
+		Title:        strings.TrimSpace(b.Title),
+		Authors:      model.PeopleFromNames(b.Authors),
+		Translators:  model.PeopleFromNames(b.Translators),
+		Narrators:    model.PeopleFromNames(b.Narrators),
+		Tags:         model.TagsFromNames(b.Tags),
+		Summary:      b.Summary,
+		ISBN10:       b.ISBN10,
+		ISBN13:       b.ISBN13,
+		Language:     b.Language,
+		PublishDate:  model.NormalizeDate(b.PublishDate),
+		Publisher:    b.Publisher,
+		PageCount:    pageCount,
+		SeriesName:   b.SeriesName,
+		SeriesNumber: seriesNumber,
+		CoverURL:     b.CoverURL,
 	}
-	if b.Authors != "" {
-		authors := strings.Split(b.Authors, ",")
-		for _, author := range authors {
-			name := strings.TrimSpace(author)
-			if name != "" {
-				book.Authors = append(book.Authors, &model.Author{Name: name})
-			}
-		}
-	}
-	if b.Tags != "" {
-		tags := strings.Split(b.Tags, ",")
-		for _, tag := range tags {
-			name := strings.TrimSpace(tag)
-			if name != "" {
-				book.Tags = append(book.Tags, &model.Tag{Name: name})
-			}
-		}
-	}
-	if b.Translators != "" {
-		translators := strings.Split(b.Translators, ",")
-		for _, translator := range translators {
-			name := strings.TrimSpace(translator)
-			if name != "" {
-				book.Translators = append(book.Translators, &model.Translator{Name: name})
-			}
-		}
-	}
-	if b.Narrators != "" {
-		narrators := strings.Split(b.Narrators, ",")
-		for _, narrator := range narrators {
-			name := strings.TrimSpace(narrator)
-			if name != "" {
-				book.Narrators = append(book.Narrators, &model.Narrator{Name: name})
-			}
-		}
-	}
-	book.Summary = b.Summary
-	book.ISBN10 = b.ISBN10
-	book.ISBN13 = b.ISBN13
-	book.Language = b.Language
-	if pd, err := time.Parse("2006-01-02", b.PublishDate); err == nil {
-		book.PublishDate = pd
-	}
-	book.Publisher = b.Publisher
-	if pc, err := strconv.ParseInt(b.PageCount, 10, 64); err == nil {
-		book.PageCount = pc
-	}
-	book.SeriesName = b.SeriesName
-	if sn, err := strconv.ParseInt(b.SeriesNumber, 10, 64); err == nil {
-		book.SeriesNumber = sn
-	}
-	book.CoverURL = b.CoverURL
-
-	return book
 }
 
 func BookToBookFormValues(book model.Book) BookFormValues {
-	b := BookFormValues{}
-
-	b.Title = book.Title
-	if len(book.Authors) > 0 {
-		list := make([]string, len(book.Authors))
-		for i, author := range book.Authors {
-			list[i] = author.Name
+	itoa := func(n int64) string {
+		if n == 0 {
+			return ""
 		}
-		b.Authors = strings.Join(list, ", ")
+		return strconv.FormatInt(n, 10)
 	}
-	if len(book.Tags) > 0 {
-		list := make([]string, len(book.Tags))
-		for i, tag := range book.Tags {
-			list[i] = tag.Name
-		}
-		b.Tags = strings.Join(list, ", ")
+	return BookFormValues{
+		Title:        book.Title,
+		Authors:      model.Names(book.Authors),
+		Translators:  model.Names(book.Translators),
+		Narrators:    model.Names(book.Narrators),
+		Tags:         model.Names(book.Tags),
+		Summary:      book.Summary,
+		ISBN10:       book.ISBN10,
+		ISBN13:       book.ISBN13,
+		Language:     book.Language,
+		PublishDate:  book.PublishDate,
+		Publisher:    book.Publisher,
+		PageCount:    itoa(book.PageCount),
+		SeriesName:   book.SeriesName,
+		SeriesNumber: itoa(book.SeriesNumber),
+		CoverURL:     book.CoverURL,
 	}
-	if len(book.Translators) > 0 {
-		list := make([]string, len(book.Translators))
-		for i, translator := range book.Translators {
-			list[i] = translator.Name
-		}
-		b.Translators = strings.Join(list, ", ")
-	}
-	if len(book.Narrators) > 0 {
-		list := make([]string, len(book.Narrators))
-		for i, narrator := range book.Narrators {
-			list[i] = narrator.Name
-		}
-		b.Narrators = strings.Join(list, ", ")
-	}
-	if book.Summary != "" {
-		b.Summary = book.Summary
-	}
-	if book.ISBN10 != "" {
-		b.ISBN10 = book.ISBN10
-	}
-	if book.ISBN13 != "" {
-		b.ISBN13 = book.ISBN13
-	}
-	if book.Language != "" {
-		b.Language = book.Language
-	}
-	if !book.PublishDate.IsZero() {
-		b.PublishDate = book.PublishDate.Format("2006-01-02")
-	}
-	if book.Publisher != "" {
-		b.Publisher = book.Publisher
-	}
-	if book.PageCount != 0 {
-		b.PageCount = strconv.FormatInt(int64(book.PageCount), 10)
-	}
-	if book.SeriesName != "" {
-		b.SeriesName = book.SeriesName
-	}
-	if book.SeriesNumber != 0 {
-		b.SeriesNumber = strconv.FormatInt(int64(book.SeriesNumber), 10)
-	}
-	if book.CoverURL != "" {
-		b.CoverURL = book.CoverURL
-	}
-
-	return b
 }
 
 type Operation string
@@ -240,7 +170,7 @@ func Show(data Data) templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(h1[data.Op])
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 202, Col: 69}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 132, Col: 69}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -332,7 +262,7 @@ func FormEdit(data Data) templ.Component {
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/book/" + strconv.FormatInt(data.BookID, 10) + "/edit").Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 242, Col: 66}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 172, Col: 66}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 		if templ_7745c5c3_Err != nil {
@@ -425,7 +355,7 @@ func BookFormFields(data Data) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = components.Input("publish_date", "Publish Date", "", "date", Errors, Values.PublishDate).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = components.Input("publish_date", "Publish Date", "YYYY, YYYY-MM or YYYY-MM-DD", "text", Errors, Values.PublishDate).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

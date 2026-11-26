@@ -57,7 +57,7 @@ templ Authors(data Data) {
 		<h2 class="text-foreground3 mb-2 w-24 shrink-0 text-sm font-semibold uppercase tracking-wide md:w-32">Authors:</h2>
 		<div class="flex flex-wrap gap-2">
 			for _, author := range data.Book.Authors {
-				<a href={ "/author/" + strconv.FormatInt(author.ID, 10) }>
+				<a href={ "/person/" + strconv.FormatInt(author.ID, 10) }>
 					<span
 						class="bg-background-soft text-foreground2 hover:bg-background2 rounded-full px-3 py-1 text-sm transition-colors duration-200"
 					>{ author.Name }</span>
@@ -90,9 +90,9 @@ templ BookMetadata(data Data) {
 				<p class="ml-4">{ strconv.FormatInt(data.Book.PageCount, 10) }</p>
 			}
 		}
-		if !data.Book.PublishDate.IsZero() {
+		if data.Book.PublishDate != "" {
 			@BookMetadataItem("Published") {
-				<p class="ml-4">{ data.Book.PublishDate.Format("January 2, 2006") }</p>
+				<p class="ml-4">{ data.Book.PublishDateDisplay() }</p>
 			}
 		}
 		if data.Book.SeriesName != "" {
