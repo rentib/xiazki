@@ -25,6 +25,13 @@ features, but at least it deals with the aforementioned problems :-).
 - [ ] quotes
 - [ ] bulk import
 - [ ] i18n, l10n (translations basically)
+  - plan: English and Polish first, using
+    [ctxi18n](https://github.com/invopop/ctxi18n) with one YAML file per
+    language (`locales/<lang>.yaml`), so adding a language only means adding
+    a file. Templates call `i18n.T(ctx, "key")`; a test checks every locale
+    has every key. Language is a per-user setting (`auto`/`en`/`pl`, `auto`
+    follows the browser's `Accept-Language`). Typed Go accessors generated
+    from `en.yaml` may come later for compile-time key checks.
 - [ ] advanced search features
 - [ ] OAuth/LDAP
 - [ ] documentation
