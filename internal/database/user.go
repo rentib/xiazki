@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"time"
 
 	"xiazki/internal/model"
@@ -96,4 +97,35 @@ func (db *DB) DeleteUserSessions(ctx context.Context, userID uuid.UUID, keepToke
 	}
 	_, err := q.Exec(ctx)
 	return err
+}
+
+func (db *DB) ListUsers(ctx context.Context) ([]*model.User, error) {
+	var users []*model.User
+	return users, db.NewSelect().Model(&users).Order("created_at").Scan(ctx)
+}
+
+// SetUserDisabled enables or disables a user; disabling ends their sessions.
+func (db *DB) SetUserDisabled(ctx context.Context, id uuid.UUID, disabled bool) error {
+	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		res, err := tx.NewUpdate().Model((*model.User)(nil)).
+			Set("disabled = ?", disabled).Set("updated_at = ?", time.Now()).
+			Where("id = ?", id).Exec(ctx)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return sql.ErrNoRows
+		}
+		if disabled {
+			_, err = tx.NewDelete().Model((*model.Session)(nil)).Where("user_id = ?", id).Exec(ctx)
+		}
+		return err
+	})
+}
+
+// ListPeople returns everyone except excludeID, by name.
+func (db *DB) ListPeople(ctx context.Context, excludeID int64) ([]*model.Person, error) {
+	var people []*model.Person
+	return people, db.NewSelect().Model(&people).Column("id", "name").
+		Where("id != ?", excludeID).Order("name").Scan(ctx)
 }

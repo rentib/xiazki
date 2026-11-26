@@ -130,3 +130,35 @@ func TestBookLifecycle(t *testing.T) {
 		}
 	}
 }
+
+func TestUsersAndSessions(t *testing.T) {
+	db, _ := newDB(t)
+	ctx := context.Background()
+	admin, bob := &model.User{Username: "admin2"}, &model.User{Username: "bob"}
+	must(t, db.CreateUser(ctx, admin))
+	must(t, db.CreateUser(ctx, bob))
+	if admin.Role != model.RoleUser { // newDB already created the first user
+		t.Fatalf("role = %s", admin.Role)
+	}
+	if err := db.CreateUser(ctx, &model.User{Username: "bob"}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate username: %v", err)
+	}
+
+	token, err := db.CreateSession(ctx, bob.ID, time.Hour)
+	must(t, err)
+	if u, err := db.UserBySession(ctx, token, time.Hour); err != nil || u.ID != bob.ID {
+		t.Fatalf("session lookup: %v", err)
+	}
+	must(t, db.SetUserDisabled(ctx, bob.ID, true))
+	if _, err := db.UserBySession(ctx, token, time.Hour); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("disabled user still has a session: %v", err)
+	}
+	must(t, db.SetUserDisabled(ctx, bob.ID, false))
+	token, _ = db.CreateSession(ctx, bob.ID, time.Hour)
+	if _, err := db.UserBySession(ctx, token, time.Hour); err != nil {
+		t.Fatalf("re-enabled user: %v", err)
+	}
+	if _, err := db.UserBySession(ctx, "bogus", time.Hour); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("bogus token: %v", err)
+	}
+}

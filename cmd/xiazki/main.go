@@ -72,7 +72,7 @@ func main() {
 		ContentTypeNosniff:    "nosniff",
 		XFrameOptions:         "DENY",
 		ReferrerPolicy:        "same-origin",
-		ContentSecurityPolicy: "default-src 'self'; img-src 'self' https: data:; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+		ContentSecurityPolicy: "default-src 'self'; img-src 'self' https: data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 	}))
 	e.Use(middleware.CSRFWithConfig(middleware.CSRFConfig{
 		TokenLookup:    "header:X-CSRF-Token",
@@ -90,36 +90,43 @@ func main() {
 	authLimit := middleware.RateLimiter(middleware.NewRateLimiterMemoryStoreWithConfig(
 		middleware.RateLimiterMemoryStoreConfig{Rate: rate.Limit(10.0 / 60), Burst: 10, ExpiresIn: 10 * time.Minute},
 	))
+	// Middleware is attached per route: empty-prefix groups in echo add
+	// catch-all routes that would turn unknown URLs into 400/403 instead of 404.
+	auth, hx, admin := h.RequireAuth, h.RequireHX, h.RequireAdmin
+
 	e.GET("/login", h.GetLogin)
 	e.POST("/login", h.PostLogin, authLimit)
 	e.GET("/register", h.GetRegister)
 	e.POST("/register", h.PostRegister, authLimit)
+	e.POST("/logout", h.PostLogout, auth, hx)
 
-	protected := e.Group("", h.RequireAuth)
-	protected.GET("/", h.GetBooks)
-	protected.GET("/books", h.GetBooks)
-	protected.GET("/person/:id", h.GetPerson)
-	protected.GET("/add_book", h.GetAddBook)
-	protected.GET("/book/:id", h.GetBook)
-	protected.GET("/book/:id/opinions", h.GetBookOpinions)
-	protected.GET("/book/:id/edit", h.GetBookEdit)
-	protected.GET("/profile", h.GetProfile)
+	// full pages
+	e.GET("/", h.GetBooks, auth)
+	e.GET("/books", h.GetBooks, auth)
+	e.GET("/book/:id", h.GetBook, auth)
+	e.GET("/book/:id/opinions", h.GetBookOpinions, auth)
+	e.GET("/book/:id/edit", h.GetBookEdit, auth)
+	e.GET("/add_book", h.GetAddBook, auth)
+	e.GET("/person/:id", h.GetPerson, auth)
+	e.GET("/profile", h.GetProfile, auth)
+	e.GET("/admin", h.GetAdmin, auth, admin)
+	e.GET("/add_book/autofill/sse", h.GetAddBookAutofillSSE, auth) // EventSource can't set headers
 
-	protectedHX := protected.Group("", h.RequireHX)
-	protectedHX.POST("/logout", h.PostLogout)
-	protectedHX.POST("/user/change_password", h.PostUserChangePassword)
-	protectedHX.POST("/add_book", h.PostAddBook)
-	protectedHX.GET("/add_book/autofill", h.GetAddBookAutofill)
-	protected.GET("/add_book/autofill/sse", h.GetAddBookAutofillSSE)
-	protectedHX.POST("/add_book/autofill/select", h.PostAddBookAutofillSelect)
-	protectedHX.DELETE("/book/:id", h.DeleteBook, h.RequireAdmin)
-	protectedHX.GET("/book/:id/stats", h.GetBookStats)
-	protectedHX.POST("/book/:id/rate", h.PostBookRate)
-	protectedHX.POST("/book/:id/review", h.PostBookReview)
-	protectedHX.PUT("/book/:id/edit", h.PutBookEdit)
-	protectedHX.GET("/book/:id/add_event", h.GetBookAddEvent)
-	protectedHX.POST("/book/:id/add_event", h.PostBookAddEvent)
-	protectedHX.DELETE("/event/:id", h.DeleteEvent)
+	// htmx fragments and mutations
+	e.GET("/add_book/autofill", h.GetAddBookAutofill, auth, hx)
+	e.POST("/add_book", h.PostAddBook, auth, hx)
+	e.PUT("/book/:id/edit", h.PutBookEdit, auth, hx)
+	e.DELETE("/book/:id", h.DeleteBook, auth, hx, admin)
+	e.GET("/book/:id/stats", h.GetBookStats, auth, hx)
+	e.POST("/book/:id/rate", h.PostBookRate, auth, hx)
+	e.POST("/book/:id/review", h.PostBookReview, auth, hx)
+	e.GET("/book/:id/add_event", h.GetBookAddEvent, auth, hx)
+	e.POST("/book/:id/add_event", h.PostBookAddEvent, auth, hx)
+	e.DELETE("/event/:id", h.DeleteEvent, auth, hx)
+	e.POST("/user/change_password", h.PostUserChangePassword, auth, hx)
+	e.POST("/person/:id/merge", h.PostPersonMerge, auth, hx, admin)
+	e.POST("/admin/users", h.PostAdminUser, auth, hx, admin)
+	e.POST("/admin/users/:id/disabled", h.PostAdminUserDisabled, auth, hx, admin)
 
 	e.Server.ReadHeaderTimeout = 10 * time.Second
 	e.Server.ReadTimeout = 30 * time.Second

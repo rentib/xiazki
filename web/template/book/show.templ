@@ -159,14 +159,16 @@ templ Buttons(data Data) {
 			<span class="mr-1 md:mr-2"></span>
 			<span class="align-middle">Add Event</span>
 		</button>
-		<button
-			class="border-red text-red hover:bg-red hover:text-background focus:ring-red-light cursor-pointer whitespace-nowrap rounded-md border px-3 py-1 text-sm transition-colors duration-200 focus:outline-none focus:ring-2 md:px-4 md:py-2"
-			hx-delete={ "/book/" + strconv.FormatInt(data.Book.ID, 10) }
-			hx-confirm="Are you sure you want to delete this book?"
-		>
-			<span class="mr-1 md:mr-2">󰆴</span>
-			<span class="align-middle">Delete</span>
-		</button>
+		if u := layout.User(ctx); u != nil && u.IsAdmin() {
+			<button
+				class="border-red text-red hover:bg-red hover:text-background focus:ring-red-light cursor-pointer whitespace-nowrap rounded-md border px-3 py-1 text-sm transition-colors duration-200 focus:outline-none focus:ring-2 md:px-4 md:py-2"
+				hx-delete={ "/book/" + strconv.FormatInt(data.Book.ID, 10) }
+				hx-confirm="Are you sure you want to delete this book?"
+			>
+				<span class="mr-1 md:mr-2">󰆴</span>
+				<span class="align-middle">Delete</span>
+			</button>
+		}
 	</div>
 }
 
@@ -210,7 +212,7 @@ templ Stats(bookID int64, stats model.ReviewStats) {
 				<div class={ class }>
 					<div
 						hx-post={ "/book/" + strconv.FormatInt(bookID, 10) + "/rate" }
-						hx-vals={ "{\"rating\": " + strconv.Itoa(i) + "}" }
+						hx-vals={ templ.JSONString(map[string]int{"rating": i}) }
 						hx-target="#review-section"
 						hx-swap="innerHTML"
 					>★</div>

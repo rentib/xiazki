@@ -1,6 +1,7 @@
 package author
 
 import (
+	"strconv"
 	"xiazki/internal/model"
 	"xiazki/web/template/components"
 	"xiazki/web/template/layout"
@@ -9,6 +10,7 @@ import (
 type Data struct {
 	Person *model.Person
 	Books  []*model.Book
+	People []*model.Person // merge candidates; only loaded for admins
 }
 
 templ Show(data Data) {
@@ -17,5 +19,22 @@ templ Show(data Data) {
 			{ data.Person.Name }
 		</h1>
 		@components.BookList(data.Books)
+		if len(data.People) > 0 {
+			<form
+				class="mx-auto mt-10 flex max-w-xl items-center gap-2 text-sm"
+				hx-post={ "/person/" + strconv.FormatInt(data.Person.ID, 10) + "/merge" }
+				hx-confirm={ "Merge " + data.Person.Name + " into the selected person? This cannot be undone." }
+			>
+				<label for="into" class="text-foreground2 whitespace-nowrap">Same person as</label>
+				<select id="into" name="into" class="bg-background1 border-gray w-full rounded-md border px-2 py-1">
+					for _, p := range data.People {
+						<option value={ strconv.FormatInt(p.ID, 10) }>{ p.Name }</option>
+					}
+				</select>
+				<button type="submit" class="border-red text-red hover:bg-red hover:text-background cursor-pointer rounded-md border px-3 py-1">
+					Merge
+				</button>
+			</form>
+		}
 	}
 }

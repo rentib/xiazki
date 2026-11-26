@@ -253,6 +253,6 @@ func (h *Handler) PostUserChangePassword(c echo.Context) error {
 	if err := h.db.DeleteUserSessions(ctx, user.ID, sessionToken(c)); err != nil {
 		return err
 	}
-	// TODO(phase 6): flash message "Password changed successfully"
-	return HxRedirect(c, "/profile")
+	Toast(c, "Password changed")
+	return Render(c, profile.ChangePasswordForm(profile.Data{User: user}))
 }

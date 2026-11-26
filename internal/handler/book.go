@@ -32,11 +32,18 @@ func (h *Handler) GetPerson(c echo.Context) error {
 	if err != nil {
 		return err
 	}
-	p, b, err := h.db.GetPerson(c.Request().Context(), id, currentUser(c).ID)
+	ctx, user := c.Request().Context(), currentUser(c)
+	p, b, err := h.db.GetPerson(ctx, id, user.ID)
 	if err != nil {
 		return err
 	}
-	return Render(c, author.Show(author.Data{Person: p, Books: b}))
+	data := author.Data{Person: p, Books: b}
+	if user.IsAdmin() {
+		if data.People, err = h.db.ListPeople(ctx, id); err != nil {
+			return err
+		}
+	}
+	return Render(c, author.Show(data))
 }
 
 func (h *Handler) GetBook(c echo.Context) error {
@@ -209,14 +216,13 @@ func (h *Handler) PostBookAddEvent(c echo.Context) error {
 	if err := c.Bind(&v); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
 	}
-	if err := v.Validate(); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
-	}
-	e := v.ToEvent()
-	e.UserID, e.BookID = currentUser(c).ID, id
-	// TODO(phase 6): show conflicts in the modal
-	if err := h.db.InsertEvent(c.Request().Context(), e); errors.Is(err, database.ErrEventConflict) {
+	e, err := v.ToEvent()
+	if err != nil {
 		return echo.NewHTTPError(http.StatusUnprocessableEntity, err.Error())
+	}
+	e.UserID, e.BookID = currentUser(c).ID, id
+	if err := h.db.InsertEvent(c.Request().Context(), e); errors.Is(err, database.ErrEventConflict) {
+		return echo.NewHTTPError(http.StatusUnprocessableEntity, "That date conflicts with your other events for this book")
 	} else if err != nil {
 		return err
 	}
@@ -231,5 +237,6 @@ func (h *Handler) DeleteEvent(c echo.Context) error {
 	if err := h.db.DeleteEvent(c.Request().Context(), id, currentUser(c).ID); err != nil {
 		return err
 	}
-	return HxRedirect(c, c.Request().Referer())
+	c.Response().Header().Set("HX-Refresh", "true")
+	return c.NoContent(http.StatusOK)
 }

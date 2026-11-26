@@ -15,7 +15,6 @@ import (
 	"xiazki/internal/model"
 	"xiazki/internal/services/httpjson"
 	"xiazki/internal/utils"
-	"xiazki/web/template/add_book"
 	"xiazki/web/template/autofill"
 
 	"github.com/a-h/templ"
@@ -112,16 +111,4 @@ func sseEvent(ctx context.Context, w *echo.Response, event string, comp templ.Co
 	}
 	w.Flush()
 	return nil
-}
-
-func (h *Handler) PostAddBookAutofillSelect(c echo.Context) error {
-	var bfv add_book.BookFormValues
-	if err := c.Bind(&bfv); err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
-	}
-
-	return Render(c, add_book.Show(add_book.Data{
-		Op:     add_book.Add,
-		Values: bfv,
-	}))
 }

@@ -1,0 +1,86 @@
+package admin
+
+import (
+	"xiazki/internal/model"
+	"xiazki/web/template/components"
+	"xiazki/web/template/layout"
+)
+
+type Data struct {
+	Users  []*model.User
+	Me     *model.User
+	Values map[string]string
+	Errors map[string]string
+}
+
+templ Show(data Data) {
+	@layout.Base("Admin") {
+		<div class="mx-auto max-w-3xl space-y-6 px-4">
+			<h1 class="text-2xl font-bold">Users</h1>
+			@Users(data)
+		</div>
+	}
+}
+
+// Users is the user table plus the create form; actions re-render it.
+templ Users(data Data) {
+	<div id="admin-users" class="space-y-6">
+		<div class="bg-card border-gray overflow-x-auto rounded-md border">
+			<table class="w-full text-left text-sm">
+				<thead class="text-foreground2 border-b">
+					<tr>
+						<th class="px-4 py-2">Username</th>
+						<th class="px-4 py-2">Role</th>
+						<th class="px-4 py-2">Joined</th>
+						<th class="px-4 py-2"></th>
+					</tr>
+				</thead>
+				<tbody>
+					for _, u := range data.Users {
+						<tr class="border-b last:border-0">
+							<td class={ "px-4 py-2", templ.KV("text-foreground3 line-through", u.Disabled) }>{ u.Username }</td>
+							<td class="px-4 py-2">{ string(u.Role) }</td>
+							<td class="px-4 py-2">{ u.CreatedAt.Format("Jan 2, 2006") }</td>
+							<td class="px-4 py-2 text-right">
+								if u.ID != data.Me.ID {
+									<button
+										class="border-gray hover:bg-background2 cursor-pointer rounded-md border px-3 py-1"
+										hx-post={ "/admin/users/" + u.ID.String() + "/disabled" }
+										hx-vals={ templ.JSONString(map[string]bool{"disabled": !u.Disabled}) }
+										hx-target="#admin-users"
+										hx-swap="outerHTML"
+										if !u.Disabled {
+											hx-confirm={ "Disable " + u.Username + "? They will be logged out." }
+										}
+									>
+										if u.Disabled {
+											Enable
+										} else {
+											Disable
+										}
+									</button>
+								}
+							</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+		<form
+			class="bg-card border-gray space-y-4 rounded-md border p-6"
+			hx-post="/admin/users"
+			hx-target="#admin-users"
+			hx-swap="outerHTML"
+		>
+			<h2 class="text-lg font-semibold">Create user</h2>
+			@components.Input("username", "Username", "", "text", data.Errors, data.Values["username"])
+			@components.Input("password", "Password", "", "password", data.Errors, "")
+			<button
+				type="submit"
+				class="bg-blue hover:bg-blue-light text-background w-full rounded-md px-4 py-2"
+			>
+				Create
+			</button>
+		</form>
+	</div>
+}

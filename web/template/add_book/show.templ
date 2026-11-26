@@ -151,6 +151,7 @@ templ Show(data Data) {
 
 templ FormAdd(data Data) {
 	<form
+		id="book-form"
 		class="max-w-2xl space-y-6"
 		hx-post="/add_book"
 		hx-target="this"
@@ -168,6 +169,7 @@ templ FormAdd(data Data) {
 
 templ FormEdit(data Data) {
 	<form
+		id="book-form"
 		class="max-w-2xl space-y-6"
 		hx-put={ "/book/" + strconv.FormatInt(data.BookID, 10) + "/edit" }
 		hx-target="this"

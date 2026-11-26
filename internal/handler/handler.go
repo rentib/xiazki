@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -50,7 +51,20 @@ func NewHandler(db *database.DB, cfg Config) *Handler {
 // Render renders a component with the CSRF token available to templates.
 func Render(c echo.Context, component templ.Component) error {
 	token, _ := c.Get("csrf").(string)
-	return component.Render(layout.WithCSRF(c.Request().Context(), token), c.Response())
+	ctx := layout.WithUser(layout.WithCSRF(c.Request().Context(), token), currentUser(c))
+	return component.Render(ctx, c.Response())
+}
+
+// Toast shows a success message via the "toast" HX-Trigger event.
+func Toast(c echo.Context, msg string) {
+	c.Response().Header().Set("HX-Trigger", string(must(json.Marshal(map[string]string{"toast": msg}))))
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }
 
 // HxRedirect makes htmx navigate to path.
