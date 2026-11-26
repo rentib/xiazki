@@ -17,9 +17,17 @@ type DB struct {
 }
 
 func InitDB() (*DB, error) {
-	sqldb, err := sql.Open(sqliteshim.ShimName, "file:xiazki.db?cache=shared")
+	sqldb, err := sql.Open(sqliteshim.ShimName, "file:xiazki.db")
 	if err != nil {
 		return nil, err
+	}
+	// PRAGMAs are per-connection and the DSN syntax differs between the
+	// drivers sqliteshim may pick, so pin one connection and set them here.
+	sqldb.SetMaxOpenConns(1)
+	for _, p := range []string{"foreign_keys = ON", "journal_mode = WAL", "busy_timeout = 5000", "synchronous = NORMAL"} {
+		if _, err := sqldb.Exec("PRAGMA " + p); err != nil {
+			return nil, err
+		}
 	}
 
 	db := bun.NewDB(sqldb, sqlitedialect.New())
