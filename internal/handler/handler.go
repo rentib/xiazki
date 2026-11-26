@@ -12,6 +12,7 @@ import (
 	"xiazki/internal/covers"
 	"xiazki/internal/database"
 	"xiazki/internal/model"
+	"xiazki/internal/services/bibliotekanarodowa"
 	"xiazki/internal/services/googlebooks"
 	"xiazki/internal/services/openlibrary"
 	"xiazki/web/template/layout"
@@ -25,6 +26,12 @@ import (
 type Fetcher interface {
 	Name() string
 	GetISBN(ctx context.Context, isbn string) (*model.Book, error)
+}
+
+// Searcher is a Fetcher that can also look books up by title and/or author
+// (at least one non-empty), returning up to limit best matches first.
+type Searcher interface {
+	Search(ctx context.Context, title, author string, limit int) ([]*model.Book, error)
 }
 
 type Config struct {
@@ -50,8 +57,10 @@ func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
 		db:     db,
 		cfg:    cfg,
 		covers: store,
+		// Autofill lists matches grouped by source in this order.
 		fetcher: []Fetcher{
 			googlebooks.NewFetcher(cfg.GoogleBooksAPIKey),
+			bibliotekanarodowa.NewFetcher(),
 			openlibrary.NewFetcher(),
 		},
 	}

@@ -8,6 +8,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,35 +23,60 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-func (h *Handler) GetAddBookAutofill(c *echo.Context) error {
-	// TODO: autofill from title/author
+// searchLimit caps the matches each source returns for a title/author search.
+const searchLimit = 8
 
-	// TODO: better error handling
-	isbn, err := utils.StringToISBN(c.QueryParam("isbn"))
-	afv := autofill.AutofillFormValues{
-		ISBN: isbn,
+// parseAutofill reads an autofill request: a valid ISBN looks that edition
+// up, otherwise a title and/or author searches. ok is false when there is
+// nothing to look up; errs explains why once the form has been submitted.
+func parseAutofill(q url.Values) (v autofill.AutofillFormValues, errs map[string]string, ok bool) {
+	v = autofill.AutofillFormValues{
+		ISBN:   strings.TrimSpace(q.Get("isbn")),
+		Title:  strings.TrimSpace(q.Get("title")),
+		Author: strings.TrimSpace(q.Get("author")),
 	}
-
-	if err != nil {
-		errors := map[string]string{}
-		if isbn != "" {
-			errors = map[string]string{"isbn": "Invalid ISBN format"}
+	_, submitted := q["isbn"]
+	switch {
+	case v.ISBN != "":
+		isbn, err := utils.StringToISBN(v.ISBN)
+		if err != nil {
+			return v, map[string]string{"isbn": "Invalid ISBN format"}, false
 		}
-		return Render(c, autofill.AutofillModal(autofill.Data{
-			Values: afv,
-			Errors: errors,
-		}))
+		v.ISBN = isbn
+		return v, nil, true
+	case v.Title != "" || v.Author != "":
+		return v, nil, true
+	case submitted:
+		return v, map[string]string{"isbn": "Enter an ISBN, or a title and/or author"}, false
 	}
-
-	return Render(c, autofill.MatchListModal(autofill.Data{Values: afv}))
+	return v, nil, false
 }
 
-// GetAddBookAutofillSSE queries all fetchers concurrently and streams each
-// match as an SSE "message"; a final "close" event replaces the spinner.
+func (h *Handler) GetAddBookAutofill(c *echo.Context) error {
+	v, errs, ok := parseAutofill(c.QueryParams())
+	if !ok {
+		return Render(c, autofill.AutofillModal(autofill.Data{Values: v, Errors: errs}))
+	}
+	sources := make([]string, len(h.fetcher))
+	for i, f := range h.fetcher {
+		sources[i] = f.Name()
+	}
+	return Render(c, autofill.MatchListModal(autofill.Data{Values: v, Sources: sources}))
+}
+
+type match struct {
+	source int // index into h.fetcher
+	book   *model.Book
+}
+
+// GetAddBookAutofillSSE queries all fetchers concurrently (by ISBN, or the
+// Searchers by title/author) and streams each match as a "source-<i>" event,
+// so matches group by source in a fixed order; a final "close" event replaces
+// the spinner.
 func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
-	isbn, err := utils.StringToISBN(c.QueryParam("isbn"))
-	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid ISBN")
+	v, _, ok := parseAutofill(c.QueryParams())
+	if !ok {
+		return echo.NewHTTPError(http.StatusBadRequest, "Invalid ISBN or empty search")
 	}
 	ctx, cancel := context.WithTimeout(c.Request().Context(), 20*time.Second)
 	defer cancel()
@@ -62,37 +89,66 @@ func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 		return err
 	}
 
-	isbn10, isbn13 := utils.ISBNPair(isbn)
-	matches := make(chan *model.Book)
+	matches := make(chan match)
 	var wg sync.WaitGroup
-	for _, f := range h.fetcher {
+	for i, f := range h.fetcher {
+		lookup := lookupFunc(f, v)
+		if lookup == nil {
+			continue
+		}
 		wg.Go(func() {
-			b, err := f.GetISBN(ctx, isbn)
+			books, err := lookup(ctx)
 			if err != nil {
 				if !errors.Is(err, httpjson.ErrNotFound) && ctx.Err() == nil {
 					log.Printf("autofill %s: %v", f.Name(), err)
 				}
 				return
 			}
-			b.ISBN10 = cmp.Or(b.ISBN10, isbn10)
-			b.ISBN13 = cmp.Or(b.ISBN13, isbn13)
-			select {
-			case matches <- b:
-			case <-ctx.Done():
+			for _, b := range books {
+				select {
+				case matches <- match{i, b}:
+				case <-ctx.Done():
+					return
+				}
 			}
 		})
 	}
 	go func() { wg.Wait(); close(matches) }()
 
 	n := 0
-	for b := range matches {
-		if err := sseEvent(ctx, w, "message", autofill.MatchItem(b)); err != nil {
+	for m := range matches {
+		event := "source-" + strconv.Itoa(m.source)
+		if err := sseEvent(ctx, w, event, autofill.MatchItem(m.book, h.fetcher[m.source].Name())); err != nil {
 			return nil // client went away; deferred cancel stops the fetchers
 		}
 		n++
 	}
 	_ = sseEvent(ctx, w, "close", autofill.Done(n))
 	return nil
+}
+
+// lookupFunc returns how f answers the request, or nil when it can't (a
+// search on a source without one).
+func lookupFunc(f Fetcher, v autofill.AutofillFormValues) func(context.Context) ([]*model.Book, error) {
+	if v.ISBN != "" {
+		isbn10, isbn13 := utils.ISBNPair(v.ISBN)
+		return func(ctx context.Context) ([]*model.Book, error) {
+			b, err := f.GetISBN(ctx, v.ISBN)
+			if err != nil {
+				return nil, err
+			}
+			b.ISBN10 = cmp.Or(b.ISBN10, isbn10)
+			b.ISBN13 = cmp.Or(b.ISBN13, isbn13)
+			return []*model.Book{b}, nil
+		}
+	}
+	s, ok := f.(Searcher)
+	if !ok {
+		return nil
+	}
+	return func(ctx context.Context) ([]*model.Book, error) {
+		return s.Search(ctx, v.Title, v.Author, searchLimit)
+	}
 }
 
 // sseEvent writes a rendered component as one SSE event; every line of the
