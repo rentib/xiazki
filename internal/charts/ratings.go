@@ -9,6 +9,9 @@ import (
 	"github.com/go-echarts/go-echarts/v2/opts"
 )
 
+// textColor reads on both light and dark themes.
+const textColor = "#928374"
+
 func RatingsBar(stats *model.ReviewStats) *charts.Bar {
 	var data []opts.BarData
 	var axis []string
@@ -39,6 +42,7 @@ func RatingsBar(stats *model.ReviewStats) *charts.Bar {
 				Show:       opts.Bool(true),
 				FontSize:   14,
 				FontWeight: "bold",
+				Color:      textColor,
 			},
 			SplitArea:   &opts.SplitArea{Show: opts.Bool(true)},
 			SplitLine:   &opts.SplitLine{Show: opts.Bool(false)},
@@ -52,7 +56,7 @@ func RatingsBar(stats *model.ReviewStats) *charts.Bar {
 			ShowBackground: opts.Bool(true),
 			BarWidth:       "50%",
 		}),
-		charts.WithLabelOpts(opts.Label{Show: opts.Bool(true), Position: "right"}),
+		charts.WithLabelOpts(opts.Label{Show: opts.Bool(true), Position: "right", Color: textColor}),
 	)
 
 	return bar

@@ -51,6 +51,12 @@ func (db *DB) UpdatePassword(ctx context.Context, u *model.User) error {
 	return err
 }
 
+func (db *DB) UpdateTheme(ctx context.Context, u *model.User) error {
+	u.UpdatedAt = time.Now()
+	_, err := db.NewUpdate().Model(u).Column("palette", "mode", "updated_at").WherePK().Exec(ctx)
+	return err
+}
+
 // CreateSession starts a session and returns its secret token. Expired
 // sessions are pruned on the way.
 func (db *DB) CreateSession(ctx context.Context, userID uuid.UUID, ttl time.Duration) (string, error) {

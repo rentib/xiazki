@@ -19,9 +19,9 @@ features, but at least it deals with the aforementioned problems :-).
 - [x] getting book metadata from ISBN ([openlibrary](https://openlibrary.org/), [googlebooks](https://books.google.com/))
 - [x] events (*reading*/*finished*/*dropped*)
 - [x] book reviews
+- [x] dark mode and color schemes
 - [ ] quotes
 - [ ] bulk import
-- [ ] dark mode and color schemes
 - [ ] i18n, l10n (translations basically)
 - [ ] docker
 - [ ] marking books as *to read*

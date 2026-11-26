@@ -1,0 +1,56 @@
+package components
+
+import (
+	"strconv"
+	"strings"
+)
+
+func title(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// Dropdown is a themed replacement for <select> (native select popups can't
+// be styled in most browsers). The value lives in a hidden input; app.js
+// updates it on [data-value] clicks and fires "change" so forms can react.
+templ Dropdown(name, label string, options []string, current string) {
+	{{ id := "dropdown-" + name }}
+	<div class="relative text-sm" data-dropdown>
+		<span class="mb-1 block font-medium" id={ id + "-label" }>{ label }</span>
+		<input type="hidden" name={ name } value={ current }/>
+		<button
+			type="button"
+			data-toggle={ id }
+			aria-haspopup="listbox"
+			aria-labelledby={ id + "-label" }
+			class="bg-background border-gray hover:bg-background1 focus-visible:ring-blue-light flex w-full items-center justify-between rounded-md border px-3 py-2 focus:outline-none focus-visible:ring-2"
+		>
+			<span data-dropdown-label>{ title(current) }</span>
+			<svg class="text-gray h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+				<path d="M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z"></path>
+			</svg>
+		</button>
+		<ul
+			id={ id }
+			role="listbox"
+			class="bg-background1 border-gray absolute z-40 mt-1 hidden w-full rounded-md border p-1 shadow-lg"
+		>
+			for _, o := range options {
+				<li>
+					<button
+						type="button"
+						role="option"
+						data-value={ o }
+						aria-selected={ strconv.FormatBool(o == current) }
+						class="hover:bg-background2 focus-visible:bg-background2 group flex w-full items-center justify-between rounded px-3 py-1.5 text-left focus:outline-none aria-selected:font-semibold"
+					>
+						{ title(o) }
+						<span class="text-blue-light invisible group-aria-selected:visible">✓</span>
+					</button>
+				</li>
+			}
+		</ul>
+	</div>
+}

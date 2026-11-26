@@ -256,3 +256,17 @@ func (h *Handler) PostUserChangePassword(c echo.Context) error {
 	Toast(c, "Password changed")
 	return Render(c, profile.ChangePasswordForm(profile.Data{User: user}))
 }
+
+func (h *Handler) PostUserTheme(c echo.Context) error {
+	user := currentUser(c)
+	palette, mode := c.FormValue("palette"), c.FormValue("mode")
+	if !model.ValidTheme(palette, mode) {
+		return echo.NewHTTPError(http.StatusBadRequest, "Invalid theme")
+	}
+	user.Palette, user.Mode = palette, mode
+	if err := h.db.UpdateTheme(c.Request().Context(), user); err != nil {
+		return err
+	}
+	c.Response().Header().Set("HX-Refresh", "true")
+	return c.NoContent(http.StatusNoContent)
+}

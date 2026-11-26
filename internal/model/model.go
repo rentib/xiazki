@@ -2,6 +2,7 @@ package model
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 
 // SchemaVersion must be bumped whenever any model below changes. A database
 // with a different version is refused at startup (there are no migrations).
-const SchemaVersion = 2
+const SchemaVersion = 3
 
 // Models lists every table, in creation order (referenced tables first).
 var Models = []any{
@@ -51,10 +52,22 @@ type User struct {
 	Password string    `bun:"password,notnull"`
 	Role     Role      `bun:"role,notnull,default:'user'"`
 	Disabled bool      `bun:"disabled,notnull,default:false"`
+	Palette  string    `bun:"palette,notnull,default:'gruvbox'"`
+	Mode     string    `bun:"mode,notnull,default:'auto'"`
 	Timestamps
 }
 
 func (u *User) IsAdmin() bool { return u.Role == RoleAdmin }
+
+// Color themes: a palette plus a light/dark mode ("auto" follows the OS).
+var (
+	Palettes = []string{"gruvbox", "plain"}
+	Modes    = []string{"auto", "light", "dark"}
+)
+
+func ValidTheme(palette, mode string) bool {
+	return slices.Contains(Palettes, palette) && slices.Contains(Modes, mode)
+}
 
 func (u *User) SetPassword(password string) error {
 	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)

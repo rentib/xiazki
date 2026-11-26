@@ -47,7 +47,30 @@
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeModal();
+    if (e.key !== "Escape") return;
+    const open = document.querySelector("[data-toggled]:not(.hidden)");
+    if (open) return open.classList.add("hidden");
+    closeModal();
+  });
+
+  // Dropdowns (components.Dropdown): picking an option sets the hidden
+  // input and fires "change" on it; the click handler above closes the list.
+  document.addEventListener("click", (e) => {
+    const opt = e.target.closest("[data-dropdown] [data-value]");
+    if (!opt) return;
+    const box = opt.closest("[data-dropdown]");
+    const input = box.querySelector("input[type=hidden]");
+    box.querySelector("[data-dropdown-label]").textContent = opt.textContent
+      .trim()
+      .replace(/✓$/, "")
+      .trim();
+    box
+      .querySelectorAll("[data-value]")
+      .forEach((o) => o.setAttribute("aria-selected", o === opt));
+    box.querySelector("[data-toggle]").focus();
+    if (input.value === opt.dataset.value) return;
+    input.value = opt.dataset.value;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
   });
 
   // Autofill: copy a chosen match's values into the book form. Capture phase

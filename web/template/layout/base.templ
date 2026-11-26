@@ -22,6 +22,14 @@ func User(ctx context.Context) *model.User {
 	return u
 }
 
+// theme returns the user's palette and mode; logged-out pages use the default.
+func theme(ctx context.Context) (string, string) {
+	if u := User(ctx); u != nil {
+		return u.Palette, u.Mode
+	}
+	return model.Palettes[0], model.Modes[0]
+}
+
 func initial(name string) string {
 	r, _ := utf8.DecodeRuneInString(name)
 	return strings.ToUpper(string(r))
@@ -38,8 +46,9 @@ func csrf(ctx context.Context) string {
 }
 
 templ Base(Title string) {
+	{{ palette, mode := theme(ctx) }}
 	<!DOCTYPE html>
-	<html lang="en">
+	<html lang="en" data-palette={ palette } data-mode={ mode }>
 		<head>
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>

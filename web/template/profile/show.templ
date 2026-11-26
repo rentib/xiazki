@@ -52,6 +52,7 @@ templ Show(data Data) {
 						</div>
 					</div>
 				</div>
+				@ThemeForm(data.User)
 				@ChangePasswordForm(data)
 			</div>
 		</div>
@@ -80,3 +81,15 @@ templ ChangePasswordForm(data Data) {
 		</div>
 	</form>
 }
+
+templ ThemeForm(user *model.User) {
+	<form
+		class="bg-background-soft border-gray grid gap-4 rounded-md border p-6 sm:grid-cols-2"
+		hx-post="/user/theme"
+		hx-trigger="change"
+	>
+		@components.Dropdown("palette", "Palette", model.Palettes, user.Palette)
+		@components.Dropdown("mode", "Mode", model.Modes, user.Mode)
+	</form>
+}
+

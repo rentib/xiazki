@@ -1,46 +1,95 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Themes: data-palette picks the colors, data-mode picks light/dark via
+   color-scheme (light-dark() resolves against it; "auto" follows the OS). */
+:root,
+[data-mode="auto"] {
+  color-scheme: light dark;
+}
+[data-mode="light"] {
+  color-scheme: light;
+}
+[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+:root,
+[data-palette="gruvbox"] {
+  --background: light-dark(#fbf1c7, #282828);
+  --foreground: light-dark(#282828, #ebdbb2);
+  --card: light-dark(#ebdbb2, #3c3836);
+  --card-foreground: light-dark(#3c3836, #ebdbb2);
+  --popover: light-dark(#ebdbb2, #3c3836);
+  --popover-foreground: light-dark(#3c3836, #ebdbb2);
+  --background-hard: light-dark(#f9f5d7, #1d2021);
+  --background-soft: light-dark(#f2e5bc, #32302f);
+  --background0: light-dark(#fbf1c7, #282828);
+  --background1: light-dark(#ebdbb2, #3c3836);
+  --background2: light-dark(#d5c4a1, #504945);
+  --background3: light-dark(#bdae93, #665c54);
+  --background4: light-dark(#a89984, #7c6f64);
+  --foreground0: light-dark(#282828, #fbf1c7);
+  --foreground1: light-dark(#3c3836, #ebdbb2);
+  --foreground2: light-dark(#504945, #d5c4a1);
+  --foreground3: light-dark(#665c54, #bdae93);
+  --foreground4: light-dark(#7c6f64, #a89984);
+  --white: light-dark(#fbf1c7, #fbf1c7);
+  --black: light-dark(#3c3836, #1d2021);
+  --red: light-dark(#cc241d, #cc241d);
+  --red-light: light-dark(#9d0006, #fb4934);
+  --green: light-dark(#98971a, #98971a);
+  --green-light: light-dark(#79740e, #b8bb26);
+  --blue: light-dark(#458588, #458588);
+  --blue-light: light-dark(#076678, #83a598);
+  --yellow: light-dark(#d79921, #d79921);
+  --yellow-light: light-dark(#b57614, #fabd2f);
+  --purple: light-dark(#b16286, #b16286);
+  --purple-light: light-dark(#8f3f71, #d3869b);
+  --aqua: light-dark(#689d6a, #689d6a);
+  --aqua-light: light-dark(#427b58, #8ec07c);
+  --gray: light-dark(#928374, #928374);
+  --gray-light: light-dark(#7c6f64, #a89984);
+}
+
+[data-palette="plain"] {
+  --background: light-dark(#ffffff, #18181b);
+  --foreground: light-dark(#18181b, #f4f4f5);
+  --card: light-dark(#f4f4f5, #27272a);
+  --card-foreground: light-dark(#27272a, #e4e4e7);
+  --popover: light-dark(#f4f4f5, #27272a);
+  --popover-foreground: light-dark(#27272a, #e4e4e7);
+  --background-hard: light-dark(#ffffff, #09090b);
+  --background-soft: light-dark(#fafafa, #1f1f23);
+  --background0: light-dark(#ffffff, #18181b);
+  --background1: light-dark(#f4f4f5, #27272a);
+  --background2: light-dark(#e4e4e7, #3f3f46);
+  --background3: light-dark(#d4d4d8, #52525b);
+  --background4: light-dark(#a1a1aa, #71717a);
+  --foreground0: light-dark(#09090b, #fafafa);
+  --foreground1: light-dark(#18181b, #f4f4f5);
+  --foreground2: light-dark(#3f3f46, #d4d4d8);
+  --foreground3: light-dark(#52525b, #a1a1aa);
+  --foreground4: light-dark(#71717a, #71717a);
+  --white: light-dark(#fafafa, #fafafa);
+  --black: light-dark(#18181b, #09090b);
+  --red: light-dark(#dc2626, #ef4444);
+  --red-light: light-dark(#b91c1c, #f87171);
+  --green: light-dark(#16a34a, #22c55e);
+  --green-light: light-dark(#15803d, #4ade80);
+  --blue: light-dark(#2563eb, #3b82f6);
+  --blue-light: light-dark(#1d4ed8, #60a5fa);
+  --yellow: light-dark(#ca8a04, #eab308);
+  --yellow-light: light-dark(#a16207, #facc15);
+  --purple: light-dark(#9333ea, #a855f7);
+  --purple-light: light-dark(#7e22ce, #c084fc);
+  --aqua: light-dark(#0d9488, #14b8a6);
+  --aqua-light: light-dark(#0f766e, #2dd4bf);
+  --gray: light-dark(#71717a, #a1a1aa);
+  --gray-light: light-dark(#52525b, #d4d4d8);
+}
+
 :root {
-  --background: #fbf1c7;
-  --foreground: #282828;
-  --card: #ebdbb2;
-  --card-foreground: #3c3836;
-  --popover: #ebdbb2;
-  --popover-foreground: #3c3836;
-
-  --background-hard: #f9f5d7;
-  --background-soft: #f2e5bc;
-
-  --background0: #fbf1c7;
-  --background1: #ebdbb2;
-  --background2: #d5c4a1;
-  --background3: #bdae93;
-  --background4: #a89984;
-
-  --foreground0: #282828;
-  --foreground1: #3c3836;
-  --foreground2: #504945;
-  --foreground3: #665c54;
-  --foreground4: #7c6f64;
-
-  --white: #fbf1c7;
-  --black: #3c3836;
-  --red: #cc241d;
-  --red-light: #9d0006;
-  --green: #98971a;
-  --green-light: #79740e;
-  --blue: #458588;
-  --blue-light: #076678;
-  --yellow: #d79921;
-  --yellow-light: #b57614;
-  --purple: #b16286;
-  --purple-light: #8f3f71;
-  --aqua: #689d6a;
-  --aqua-light: #427b58;
-  --gray: #928374;
-  --gray-light: #7c6f64;
-
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif,
@@ -122,4 +171,66 @@
   --shadow-lg: var(--shadow-lg);
   --shadow-xl: var(--shadow-xl);
   --shadow-2xl: var(--shadow-2xl);
+}
+
+/* Themed selects. Everywhere: themed colors and our own chevron. Where
+   customizable selects are supported (Chromium), the dropdown itself is
+   themed too; elsewhere options at least take the theme colors. */
+@layer base {
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23928374'%3E%3Cpath d='M5.3 7.3a1 1 0 0 1 1.4 0L10 10.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 0 1 0-1.4z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 1.25em;
+    padding-right: 2.25rem;
+  }
+  option {
+    background-color: var(--background1);
+    color: var(--foreground);
+  }
+
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      background-image: none;
+      padding-right: 0.75rem;
+      cursor: pointer;
+    }
+    select::picker-icon {
+      color: var(--gray);
+      transition: rotate 0.15s;
+    }
+    select:open::picker-icon {
+      rotate: 180deg;
+    }
+    ::picker(select) {
+      margin-top: 0.25rem;
+      padding: 0.25rem;
+      border: 1px solid var(--gray);
+      border-radius: var(--radius-md);
+      background-color: var(--background1);
+      color: var(--foreground);
+      box-shadow: var(--shadow-lg);
+    }
+    option {
+      padding: 0.375rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background-color: transparent;
+    }
+    option:hover,
+    option:focus-visible {
+      background-color: var(--background2);
+      outline: none;
+    }
+    option:checked {
+      font-weight: 600;
+    }
+    option::checkmark {
+      color: var(--blue-light);
+    }
+  }
 }
