@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"math/rand/v2"
 	"path/filepath"
 	"slices"
@@ -179,5 +181,94 @@ func TestRunRefusesNonEmpty(t *testing.T) {
 	}
 	if _, _, err := s.Run(context.Background(), []string{isbnA}); !errors.Is(err, ErrNotEmpty) {
 		t.Fatalf("want ErrNotEmpty, got %v", err)
+	}
+}
+
+type outcome struct {
+	status string // "", "to-read", or the latest event type
+	rating int64
+}
+
+// seedActivity runs activity for a fresh dev user over 20 books and returns
+// each book's outcome by title, plus the loaded books.
+func seedActivity(t *testing.T) (map[string]outcome, []*model.Book, *Seeder) {
+	t.Helper()
+	ctx := context.Background()
+	s := newSeeder(t)
+	u := &model.User{Username: devUser}
+	must(t, u.SetPassword(devPassword))
+	must(t, s.DB.CreateUser(ctx, u))
+	var bs []*model.Book
+	for i := range 20 {
+		b := &model.Book{Title: fmt.Sprintf("Book %02d", i), Authors: model.PeopleFromNames("Someone")}
+		must(t, s.DB.InsertBook(ctx, b))
+		bs = append(bs, b)
+	}
+	must(t, s.activity(ctx, u, bs))
+
+	out := map[string]outcome{}
+	loaded := books(t, s, u)
+	for _, b := range loaded {
+		var o outcome
+		if len(b.ToRead) > 0 {
+			o.status = "to-read"
+		}
+		for _, e := range b.Events {
+			if o.status == "" || e.Type != model.EventReading {
+				o.status = string(e.Type)
+			}
+		}
+		own, _, err := s.DB.GetReviews(ctx, b.ID, u.ID)
+		must(t, err)
+		o.rating = own.Rating
+		out[b.Title] = o
+	}
+	return out, loaded, s
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestActivityDeterministic(t *testing.T) {
+	a, _, _ := seedActivity(t)
+	b, _, _ := seedActivity(t)
+	if !maps.Equal(a, b) {
+		t.Fatalf("runs differ:\n%v\n%v", a, b)
+	}
+}
+
+func TestActivityValid(t *testing.T) {
+	out, loaded, s := seedActivity(t)
+	seen := map[string]bool{}
+	for _, o := range out {
+		seen[o.status] = true
+		if o.status == string(model.EventFinished) && (o.rating < 5 || o.rating > 10) {
+			t.Errorf("finished book rated %d", o.rating)
+		}
+	}
+	for _, st := range []string{"", "to-read", "reading", "finished", "dropped"} {
+		if !seen[st] {
+			t.Errorf("no book with status %q: %v", st, out)
+		}
+	}
+	for _, b := range loaded {
+		var start time.Time
+		for _, e := range b.Events {
+			if e.Date.After(s.Now) {
+				t.Errorf("%s: event in the future: %v", b.Title, e.Date)
+			}
+			if e.Type == model.EventReading {
+				start = e.Date
+			}
+		}
+		for _, e := range b.Events {
+			if e.Type != model.EventReading && (start.IsZero() || e.Date.Before(start)) {
+				t.Errorf("%s: %s without an earlier reading event", b.Title, e.Type)
+			}
+		}
 	}
 }

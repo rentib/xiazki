@@ -138,4 +138,63 @@ func (s *Seeder) fetch(ctx context.Context, isbn string) *model.Book {
 	return nil
 }
 
-func (s *Seeder) activity(context.Context, *model.User, []*model.Book) error { return nil }
+var opinions = []string{
+	"Slow to start, but it stayed with me for weeks.",
+	"Every page earns its place.",
+	"I'll be rereading this one.",
+	"Not what I expected, in the best way.",
+}
+
+const day = 24 * time.Hour
+
+// activity gives u a random but deterministic shelf: per book nothing,
+// to-read, reading, finished (rated, sometimes reviewed) or dropped.
+func (s *Seeder) activity(ctx context.Context, u *model.User, books []*model.Book) error {
+	finished := 0
+	for _, b := range books {
+		p := s.Rand.IntN(100)
+		if p < 20 {
+			continue
+		}
+		if p < 40 {
+			if err := s.DB.SetToRead(ctx, u.ID, b.ID, true); err != nil {
+				return err
+			}
+			continue
+		}
+		start := s.Now.Add(-time.Duration(30+s.Rand.IntN(1095-30+1)) * day)
+		if err := s.event(ctx, u, b, model.EventReading, start); err != nil {
+			return err
+		}
+		if p < 55 {
+			continue
+		}
+		end := start.Add(time.Duration(3+s.Rand.IntN(60-3+1)) * day)
+		if end.After(s.Now) {
+			end = s.Now
+		}
+		if p >= 90 {
+			if err := s.event(ctx, u, b, model.EventDropped, end); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := s.event(ctx, u, b, model.EventFinished, end); err != nil {
+			return err
+		}
+		r := &model.Review{UserID: u.ID, BookID: b.ID, Rating: 5 + s.Rand.Int64N(6)}
+		withOpinion := finished%3 == 0
+		if withOpinion {
+			r.Opinion = opinions[s.Rand.IntN(len(opinions))]
+		}
+		if err := s.DB.UpsertReview(ctx, r, withOpinion); err != nil {
+			return err
+		}
+		finished++
+	}
+	return nil
+}
+
+func (s *Seeder) event(ctx context.Context, u *model.User, b *model.Book, t model.EventType, date time.Time) error {
+	return s.DB.InsertEvent(ctx, &model.Event{Type: t, Date: date, UserID: u.ID, BookID: b.ID})
+}
