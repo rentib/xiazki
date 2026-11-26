@@ -1,0 +1,38 @@
+# Seed books for `make seed`: one ISBN per line, "#" starts a comment.
+
+# asked for
+9780060652951 # The Great Divorce (C. S. Lewis)
+9780064404990 # The Lion, the Witch and the Wardrobe (C. S. Lewis)
+9780781805506 # Quo Vadis (Henryk Sienkiewicz)
+9780140187724 # Martin Eden (Jack London)
+9780374528379 # The Brothers Karamazov (Fyodor Dostoevsky)
+9780141439518 # Pride and Prejudice (Jane Austen)
+9780140446456 # Pensées (Blaise Pascal)
+9780140449266 # The Count of Monte Cristo (Alexandre Dumas)
+9780451419439 # Les Misérables (Victor Hugo)
+9780141439600 # A Tale of Two Cities (Charles Dickens)
+9780618640157 # The Lord of the Rings (J. R. R. Tolkien)
+
+# Tolstoy & Dostoyevsky
+9781400079988 # War and Peace (Leo Tolstoy)
+9780143035008 # Anna Karenina (Leo Tolstoy)
+9780307388865 # The Death of Ivan Ilyich and Other Stories (Leo Tolstoy)
+9780679734505 # Crime and Punishment (Fyodor Dostoevsky)
+9780679734529 # Notes from Underground (Fyodor Dostoevsky)
+9780375702242 # The Idiot (Fyodor Dostoevsky)
+
+# other classics and intellectual books
+9780060652920 # Mere Christianity (C. S. Lewis)
+9780060652937 # The Screwtape Letters (C. S. Lewis)
+9780060652944 # The Abolition of Man (C. S. Lewis)
+9780898705522 # Orthodoxy (G. K. Chesterton)
+9780140441147 # Confessions (Augustine)
+9780140449334 # Meditations (Marcus Aurelius)
+9780140455113 # The Republic (Plato)
+9780140449495 # Nicomachean Ethics (Aristotle)
+9780140268867 # The Odyssey (Homer)
+9780142437230 # Don Quixote (Miguel de Cervantes)
+9780140441185 # Thus Spoke Zarathustra (Friedrich Nietzsche)
+9780807014271 # Man's Search for Meaning (Viktor Frankl)
+9780156027601 # Solaris (Stanisław Lem)
+9780142437223 # The Divine Comedy (Dante Alighieri)
