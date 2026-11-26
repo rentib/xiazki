@@ -1,16 +1,24 @@
 package handler
 
 import (
+	"bytes"
+	"cmp"
 	"context"
+	"errors"
 	"io"
+	"log"
 	"net/http"
+	"strings"
 	"sync"
+	"time"
 
 	"xiazki/internal/model"
+	"xiazki/internal/services/httpjson"
 	"xiazki/internal/utils"
 	"xiazki/web/template/add_book"
 	"xiazki/web/template/autofill"
 
+	"github.com/a-h/templ"
 	"github.com/labstack/echo/v4"
 )
 
@@ -37,68 +45,73 @@ func (h *Handler) GetAddBookAutofill(c echo.Context) error {
 	return Render(c, autofill.MatchListModal(autofill.Data{Values: afv}))
 }
 
+// GetAddBookAutofillSSE queries all fetchers concurrently and streams each
+// match as an SSE "message"; a final "close" event replaces the spinner.
 func (h *Handler) GetAddBookAutofillSSE(c echo.Context) error {
 	isbn, err := utils.StringToISBN(c.QueryParam("isbn"))
 	if err != nil {
-		return err
+		return echo.NewHTTPError(http.StatusBadRequest, "Invalid ISBN")
 	}
+	ctx, cancel := context.WithTimeout(c.Request().Context(), 20*time.Second)
+	defer cancel()
 
 	w := c.Response()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
+	w.WriteHeader(http.StatusOK)
+	w.Flush()
 
-	wg := sync.WaitGroup{}
-	matches := make(chan *model.Book, 2)
-	done := make(chan struct{})
-
-	for _, fetcher := range h.fetcher {
+	isbn10, isbn13 := utils.ISBNPair(isbn)
+	matches := make(chan *model.Book)
+	var wg sync.WaitGroup
+	for _, f := range h.fetcher {
 		wg.Go(func() {
-			if book, err := fetcher.GetISBN(isbn); err == nil && book != nil {
-				select {
-				case matches <- book:
-				case <-done:
+			b, err := f.GetISBN(ctx, isbn)
+			if err != nil {
+				if !errors.Is(err, httpjson.ErrNotFound) && ctx.Err() == nil {
+					log.Printf("autofill %s: %v", f.Name(), err)
 				}
+				return
+			}
+			b.ISBN10 = cmp.Or(b.ISBN10, isbn10)
+			b.ISBN13 = cmp.Or(b.ISBN13, isbn13)
+			select {
+			case matches <- b:
+			case <-ctx.Done():
 			}
 		})
 	}
+	go func() { wg.Wait(); close(matches) }()
 
-	go func() {
-		wg.Wait()
-		close(matches)
-	}()
-
-	for {
-		select {
-		case <-c.Request().Context().Done():
-			close(done)
-			return nil
-		case match, ok := <-matches:
-			if !ok {
-				if _, err := io.WriteString(w, "event: close\ndata:\n\n"); err != nil {
-					close(done)
-					return err
-				}
-				w.Flush()
-				return nil
-			}
-
-			component := autofill.MatchItem(match)
-			if _, err := io.WriteString(w, "data: "); err != nil {
-				close(done)
-				return err
-			}
-			if err = component.Render(context.Background(), w); err != nil {
-				close(done)
-				return err
-			}
-			if _, err := io.WriteString(w, "\n\n"); err != nil {
-				close(done)
-				return err
-			}
-			w.Flush()
+	n := 0
+	for b := range matches {
+		if err := sseEvent(ctx, w, "message", autofill.MatchItem(b)); err != nil {
+			return nil // client went away; deferred cancel stops the fetchers
 		}
+		n++
 	}
+	_ = sseEvent(ctx, w, "close", autofill.Done(n))
+	return nil
+}
+
+// sseEvent writes a rendered component as one SSE event; every line of the
+// HTML needs its own "data:" prefix.
+func sseEvent(ctx context.Context, w *echo.Response, event string, comp templ.Component) error {
+	var buf bytes.Buffer
+	if err := comp.Render(ctx, &buf); err != nil {
+		return err
+	}
+	var out strings.Builder
+	out.WriteString("event: " + event + "\n")
+	for line := range strings.Lines(buf.String()) {
+		out.WriteString("data: " + strings.TrimRight(line, "\r\n") + "\n")
+	}
+	out.WriteString("\n")
+	if _, err := io.WriteString(w, out.String()); err != nil {
+		return err
+	}
+	w.Flush()
+	return nil
 }
 
 func (h *Handler) PostAddBookAutofillSelect(c echo.Context) error {

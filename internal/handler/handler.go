@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -16,8 +17,11 @@ import (
 	"github.com/labstack/echo/v4"
 )
 
+// Fetcher looks a book up by (normalized, valid) ISBN. It returns
+// httpjson.ErrNotFound when the source has no match.
 type Fetcher interface {
-	GetISBN(string) (*model.Book, error)
+	Name() string
+	GetISBN(ctx context.Context, isbn string) (*model.Book, error)
 }
 
 type Config struct {

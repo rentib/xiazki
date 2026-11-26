@@ -78,3 +78,40 @@ func IsValidISBN13(isbn string) bool {
 
 	return checkDigit == calculatedCheckDigit
 }
+
+// ISBNPair returns both forms of a valid ISBN. ISBN-10 is "" for 979-
+// prefixed ISBN-13s, which have no ISBN-10 equivalent.
+func ISBNPair(isbn string) (isbn10, isbn13 string) {
+	switch {
+	case IsValidISBN10(isbn):
+		body := "978" + isbn[:9]
+		return isbn, body + strconv.Itoa(isbn13Check(body))
+	case IsValidISBN13(isbn):
+		if !strings.HasPrefix(isbn, "978") {
+			return "", isbn
+		}
+		body := isbn[3:12]
+		sum := 0
+		for i, c := range body {
+			sum += (10 - i) * int(c-'0')
+		}
+		check := (11 - sum%11) % 11
+		if check == 10 {
+			return body + "X", isbn
+		}
+		return body + strconv.Itoa(check), isbn
+	}
+	return "", ""
+}
+
+func isbn13Check(body string) int {
+	sum := 0
+	for i, c := range body {
+		w := 1
+		if i%2 == 1 {
+			w = 3
+		}
+		sum += w * int(c-'0')
+	}
+	return (10 - sum%10) % 10
+}

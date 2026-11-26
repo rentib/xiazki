@@ -1,188 +1,141 @@
+// Package googlebooks looks books up by ISBN in the Google Books API.
+// https://developers.google.com/books/docs/v1/using
 package googlebooks
 
-// https://developers.google.com/books/v1
-
 import (
-	"encoding/json"
-	"fmt"
-	"io"
-	"net/http"
+	"context"
+	"html"
+	"net/url"
+	"regexp"
+	"slices"
 	"strings"
-	"time"
 
 	"xiazki/internal/model"
-	"xiazki/internal/utils"
+	"xiazki/internal/services/httpjson"
 )
 
-type Volumes struct {
-	Items []*Volume `json:"items,omitempty"`
+type volumes struct {
+	Items []struct {
+		VolumeInfo volumeInfo `json:"volumeInfo"`
+	} `json:"items"`
 }
 
-type Volume struct {
-	VolumeInfo *VolumeVolumeInfo `json:"volumeInfo,omitempty"`
+type volumeInfo struct {
+	Title               string   `json:"title"`
+	Subtitle            string   `json:"subtitle"`
+	Authors             []string `json:"authors"`
+	Publisher           string   `json:"publisher"`
+	PublishedDate       string   `json:"publishedDate"`
+	Description         string   `json:"description"`
+	PageCount           int64    `json:"pageCount"`
+	Categories          []string `json:"categories"`
+	Language            string   `json:"language"`
+	IndustryIdentifiers []struct {
+		Type       string `json:"type"`
+		Identifier string `json:"identifier"`
+	} `json:"industryIdentifiers"`
+	ImageLinks map[string]string `json:"imageLinks"`
+	SeriesInfo *struct {
+		VolumeSeries []struct {
+			OrderNumber int64 `json:"orderNumber"`
+		} `json:"volumeSeries"`
+	} `json:"seriesInfo"`
 }
 
-type VolumeVolumeInfo struct {
-	Authors             []string                               `json:"authors,omitempty"`
-	CanonicalVolumeLink string                                 `json:"canonicalVolumeLink,omitempty"`
-	Categories          []string                               `json:"categories,omitempty"`
-	ContentVersion      string                                 `json:"contentVersion,omitempty"`
-	Description         string                                 `json:"description,omitempty"`
-	ImageLinks          *VolumeVolumeInfoImageLinks            `json:"imageLinks,omitempty"`
-	IndustryIdentifiers []*VolumeVolumeInfoIndustryIdentifiers `json:"industryIdentifiers,omitempty"`
-	InfoLink            string                                 `json:"infoLink,omitempty"`
-	Language            string                                 `json:"language,omitempty"`
-	MainCategory        string                                 `json:"mainCategory,omitempty"`
-	PageCount           int64                                  `json:"pageCount,omitempty"`
-	PublishedDate       string                                 `json:"publishedDate,omitempty"`
-	Publisher           string                                 `json:"publisher,omitempty"`
-	SeriesInfo          *Volumeseriesinfo                      `json:"seriesInfo,omitempty"`
-	Subtitle            string                                 `json:"subtitle,omitempty"`
-	Title               string                                 `json:"title,omitempty"`
-}
-
-type VolumeVolumeInfoImageLinks struct {
-	ExtraLarge     string `json:"extraLarge,omitempty"`
-	Large          string `json:"large,omitempty"`
-	Medium         string `json:"medium,omitempty"`
-	Small          string `json:"small,omitempty"`
-	SmallThumbnail string `json:"smallThumbnail,omitempty"`
-	Thumbnail      string `json:"thumbnail,omitempty"`
-}
-
-type VolumeVolumeInfoIndustryIdentifiers struct {
-	Identifier string `json:"identifier,omitempty"` // Identifier: Industry specific volume identifier.
-	Type       string `json:"type,omitempty"`       // Type: Identifier type. Possible values are ISBN_10, ISBN_13, ISSN and OTHER.
-}
-
-type Volumeseriesinfo struct {
-	ShortSeriesBookTitle string                          `json:"shortSeriesBookTitle,omitempty"`
-	VolumeSeries         []*VolumeseriesinfoVolumeSeries `json:"volumeSeries,omitempty"`
-}
-
-type VolumeseriesinfoVolumeSeries struct {
-	OrderNumber    int64  `json:"orderNumber,omitempty"`
-	SeriesBookType string `json:"seriesBookType,omitempty"`
-	SeriesID       string `json:"seriesId,omitempty"`
-}
-
-func get(client *http.Client, url string, target any) error {
-	response, err := client.Get(url)
-	if err != nil {
-		return fmt.Errorf("failed to fetch data: %w", err)
+func (v *volumeInfo) isbn(kind string) string {
+	for _, id := range v.IndustryIdentifiers {
+		if id.Type == kind {
+			return id.Identifier
+		}
 	}
-	defer func() { _ = response.Body.Close() }()
-
-	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed to fetch data: status code %d", response.StatusCode)
-	}
-
-	body, err := io.ReadAll(response.Body)
-	if err != nil {
-		return fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	if err := json.Unmarshal(body, target); err != nil {
-		return fmt.Errorf("failed to unmarshal data: %w", err)
-	}
-
-	return nil
+	return ""
 }
 
 type Fetcher struct {
-	client  *http.Client
-	baseURL string
 	apiKey  string
+	BaseURL string
 }
 
 func NewFetcher(apiKey string) *Fetcher {
-	return &Fetcher{
-		client:  &http.Client{Timeout: 10 * time.Second},
-		baseURL: "https://www.googleapis.com/books/v1/volumes",
-		apiKey:  apiKey,
-	}
+	return &Fetcher{apiKey: apiKey, BaseURL: "https://www.googleapis.com/books/v1/volumes"}
 }
 
-func (f *Fetcher) GetISBN(isbn string) (*model.Book, error) {
-	if !utils.IsValidISBN(isbn) {
-		return nil, fmt.Errorf("invalid ISBN: %s", isbn)
-	}
+func (f *Fetcher) Name() string { return "Google Books" }
 
-	url := fmt.Sprintf("%s?q=isbn:%s&key=%s", f.baseURL, isbn, f.apiKey)
-	var resp Volumes
-	if err := get(f.client, url, &resp); err != nil {
-		return nil, fmt.Errorf("failed to get volume data: %w", err)
+// GetISBN returns httpjson.ErrNotFound when there is no match.
+func (f *Fetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, error) {
+	q := url.Values{"q": {"isbn:" + isbn}}
+	if f.apiKey != "" {
+		q.Set("key", f.apiKey)
 	}
-
+	var resp volumes
+	if err := httpjson.Get(ctx, f.BaseURL+"?"+q.Encode(), &resp); err != nil {
+		return nil, err
+	}
 	if len(resp.Items) == 0 {
-		return nil, fmt.Errorf("no book found for ISBN: %s", isbn)
+		return nil, httpjson.ErrNotFound
+	}
+	// Search may return loosely related volumes; prefer an exact ISBN match.
+	v := resp.Items[0].VolumeInfo
+	for _, it := range resp.Items {
+		if it.VolumeInfo.isbn("ISBN_13") == isbn || it.VolumeInfo.isbn("ISBN_10") == isbn {
+			v = it.VolumeInfo
+			break
+		}
 	}
 
-	volume := resp.Items[0].VolumeInfo
-	book := &model.Book{
-		Title:   volume.Title,
-		Summary: volume.Description,
-		ISBN10: func() string {
-			for _, id := range volume.IndustryIdentifiers {
-				if id.Type == "ISBN_10" {
-					return id.Identifier
-				}
-			}
-			return ""
-		}(),
-		ISBN13: func() string {
-			for _, id := range volume.IndustryIdentifiers {
-				if id.Type == "ISBN_13" {
-					return id.Identifier
-				}
-			}
-			return ""
-		}(),
-		Language:    volume.Language,
-		Publisher:   volume.Publisher,
-		PublishDate: model.NormalizeDate(volume.PublishedDate),
-		PageCount:   volume.PageCount,
-		SeriesName: func() string {
-			if volume.SeriesInfo != nil {
-				return volume.SeriesInfo.ShortSeriesBookTitle
-			}
-			return ""
-		}(),
-		SeriesNumber: func() int64 {
-			if volume.SeriesInfo != nil && len(volume.SeriesInfo.VolumeSeries) > 0 {
-				return volume.SeriesInfo.VolumeSeries[0].OrderNumber
-			}
-			return 0
-		}(),
-		CoverURL: func() string {
-			if volume.ImageLinks != nil {
-				if volume.ImageLinks.ExtraLarge != "" {
-					return volume.ImageLinks.ExtraLarge
-				}
-				if volume.ImageLinks.Large != "" {
-					return volume.ImageLinks.Large
-				}
-				if volume.ImageLinks.Medium != "" {
-					return volume.ImageLinks.Medium
-				}
-				if volume.ImageLinks.Small != "" {
-					return volume.ImageLinks.Small
-				}
-				if volume.ImageLinks.Thumbnail != "" {
-					return volume.ImageLinks.Thumbnail
-				}
-				if volume.ImageLinks.SmallThumbnail != "" {
-					return volume.ImageLinks.SmallThumbnail
-				}
-			}
-			return ""
-		}(),
-
-		Authors: model.PeopleFromNames(strings.Join(volume.Authors, ",")),
-		Tags:    model.TagsFromNames(strings.Join(volume.Categories, ",")),
-		// Translators:
-		// Narrators:
+	b := &model.Book{
+		Title:       v.Title,
+		Summary:     stripHTML(v.Description),
+		ISBN10:      v.isbn("ISBN_10"),
+		ISBN13:      v.isbn("ISBN_13"),
+		Language:    v.Language,
+		Publisher:   v.Publisher,
+		PublishDate: model.NormalizeDate(v.PublishedDate),
+		PageCount:   v.PageCount,
+		CoverURL:    cover(v.ImageLinks),
+		Authors:     model.PeopleFromNames(strings.Join(v.Authors, ",")),
+		Tags:        model.TagsFromNames(strings.Join(categories(v.Categories), ",")),
 	}
+	if v.Subtitle != "" {
+		b.Title += ": " + v.Subtitle
+	}
+	if v.SeriesInfo != nil && len(v.SeriesInfo.VolumeSeries) > 0 {
+		b.SeriesNumber = v.SeriesInfo.VolumeSeries[0].OrderNumber
+	}
+	return b, nil
+}
 
-	return book, nil
+var tagRe = regexp.MustCompile(`<[^>]*>`)
+
+// stripHTML turns Google's HTML descriptions into plain text.
+func stripHTML(s string) string {
+	s = strings.NewReplacer("<br>", "\n", "<br/>", "\n", "<br />", "\n", "</p>", "\n\n").Replace(s)
+	return strings.TrimSpace(html.UnescapeString(tagRe.ReplaceAllString(s, "")))
+}
+
+// cover picks the largest image, forcing https and dropping the page-curl effect.
+func cover(links map[string]string) string {
+	for _, k := range []string{"extraLarge", "large", "medium", "small", "thumbnail", "smallThumbnail"} {
+		if u := links[k]; u != "" {
+			u = strings.Replace(u, "http://", "https://", 1)
+			return strings.ReplaceAll(u, "&edge=curl", "")
+		}
+	}
+	return ""
+}
+
+// categories splits "Fiction / Science Fiction / General" into its parts,
+// dropping the meaningless "General".
+func categories(cats []string) []string {
+	var out []string
+	for _, c := range cats {
+		for _, part := range strings.Split(c, "/") {
+			part = strings.TrimSpace(part)
+			if part != "" && part != "General" && !slices.Contains(out, part) {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
 }

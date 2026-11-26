@@ -295,3 +295,12 @@ templ MatchItem(Match *model.Book) {
 		</div>
 	</form>
 }
+
+// Done replaces the loading spinner once all sources have answered.
+templ Done(matches int) {
+	if matches == 0 {
+		<p class="text-foreground2">No matches found</p>
+	} else {
+		<span></span>
+	}
+}
