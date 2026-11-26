@@ -29,6 +29,8 @@ type Seeder struct {
 	Rand       *rand.Rand
 	Now        time.Time
 	Logf       func(format string, args ...any)
+
+	FetchTimeout time.Duration // per fetcher call; 0 means 20s
 }
 
 type Summary struct{ Added, Skipped int }
@@ -62,17 +64,30 @@ func (s *Seeder) Run(ctx context.Context, isbns []string) (*model.User, Summary,
 		return nil, sum, err
 	}
 
+	// All network work (metadata and covers) happens before the first write.
 	var fetched []*model.Book
 	for _, isbn := range isbns {
-		if b := s.fetch(ctx, isbn); b != nil {
-			fetched = append(fetched, b)
-		} else {
+		b := s.fetch(ctx, isbn)
+		if b == nil {
 			sum.Skipped++
+			continue
 		}
+		if b.CoverURL != "" {
+			name, err := s.FetchCover(ctx, b.CoverURL)
+			if err != nil {
+				s.Logf("%s: cover: %v", b.Title, err)
+			}
+			b.Cover, b.CoverURL = name, ""
+		}
+		fetched = append(fetched, b)
 	}
 	if len(fetched) == 0 {
 		return nil, sum, errors.New("no books could be fetched")
 	}
+
+	// Writes ignore the deadline: stopping halfway would leave a database
+	// that the next run refuses.
+	ctx = context.WithoutCancel(ctx)
 
 	u := &model.User{Username: devUser}
 	if err := u.SetPassword(devPassword); err != nil {
@@ -84,13 +99,6 @@ func (s *Seeder) Run(ctx context.Context, isbns []string) (*model.User, Summary,
 
 	var added []*model.Book
 	for _, b := range fetched {
-		if b.CoverURL != "" {
-			name, err := s.FetchCover(ctx, b.CoverURL)
-			if err != nil {
-				s.Logf("%s: cover: %v", b.Title, err)
-			}
-			b.Cover, b.CoverURL = name, ""
-		}
 		switch err := s.DB.InsertBook(ctx, b); {
 		case errors.Is(err, database.ErrConflict):
 			s.Logf("%s: already added under another ISBN, skipping", b.Title)
@@ -122,10 +130,8 @@ func (s *Seeder) checkEmpty(ctx context.Context) error {
 
 // fetch returns the first fetcher's match for isbn, or nil (logged).
 func (s *Seeder) fetch(ctx context.Context, isbn string) *model.Book {
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
 	for _, f := range s.Fetchers {
-		b, err := f.GetISBN(ctx, isbn)
+		b, err := s.fetchOne(ctx, f, isbn)
 		if err != nil {
 			s.Logf("%s %s: %v", f.Name(), isbn, err)
 			continue
@@ -136,6 +142,14 @@ func (s *Seeder) fetch(ctx context.Context, isbn string) *model.Book {
 		return b
 	}
 	return nil
+}
+
+// fetchOne gives each fetcher its own timeout, so a slow one can't use up
+// the next one's time.
+func (s *Seeder) fetchOne(ctx context.Context, f handler.Fetcher, isbn string) (*model.Book, error) {
+	ctx, cancel := context.WithTimeout(ctx, cmp.Or(s.FetchTimeout, 20*time.Second))
+	defer cancel()
+	return f.GetISBN(ctx, isbn)
 }
 
 var opinions = []string{

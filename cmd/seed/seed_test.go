@@ -60,7 +60,10 @@ type fakeFetcher struct {
 
 func (f fakeFetcher) Name() string { return "fake" }
 
-func (f fakeFetcher) GetISBN(_ context.Context, isbn string) (*model.Book, error) {
+func (f fakeFetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, error) {
+	if err := ctx.Err(); err != nil { // like a real HTTP fetcher
+		return nil, err
+	}
 	if b, ok := f.books[isbn]; ok {
 		c := *b
 		return &c, nil
@@ -279,5 +282,36 @@ func TestCheckEnv(t *testing.T) {
 		if (err != nil) != wantErr {
 			t.Errorf("APP_ENV=%q: err %v", env, err)
 		}
+	}
+}
+
+type slowFetcher struct{}
+
+func (slowFetcher) Name() string { return "slow" }
+
+func (slowFetcher) GetISBN(ctx context.Context, _ string) (*model.Book, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestRunSlowFetcherDoesNotStarveNext(t *testing.T) {
+	s := newSeeder(t, slowFetcher{}, fakeFetcher{books: map[string]*model.Book{isbnA: book("A", isbnA, "")}})
+	s.FetchTimeout = 50 * time.Millisecond
+	_, sum, err := s.Run(context.Background(), []string{isbnA})
+	if err != nil || sum.Added != 1 {
+		t.Fatalf("sum %+v err %v", sum, err)
+	}
+}
+
+func TestRunWritesSurviveDeadline(t *testing.T) {
+	// The deadline expiring during network work must not leave a half-seeded DB.
+	s := newSeeder(t, fakeFetcher{books: map[string]*model.Book{isbnA: book("A", isbnA, "https://example.com/a.jpg"), isbnB: book("B", isbnB, "")}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s.FetchCover = func(context.Context, string) (string, error) { cancel(); return "", context.Canceled }
+	// A is fetched and must be written; B comes after the deadline and is skipped.
+	_, sum, err := s.Run(ctx, []string{isbnA, isbnB})
+	if err != nil || sum != (Summary{Added: 1, Skipped: 1}) {
+		t.Fatalf("sum %+v err %v", sum, err)
 	}
 }
