@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -231,5 +232,70 @@ func TestToRead(t *testing.T) {
 	must(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM to_read").Scan(&n))
 	if n != 0 {
 		t.Fatalf("%d to_read rows left after book delete", n)
+	}
+}
+
+func TestBookFilter(t *testing.T) {
+	db, uid := newDB(t)
+	other := newUser(t, db, "other")
+	ctx := context.Background()
+	add := func(title, authors, isbn13 string) int64 {
+		b := &model.Book{Title: title, Authors: model.PeopleFromNames(authors), ISBN13: isbn13}
+		must(t, db.InsertBook(ctx, b))
+		return b.ID
+	}
+	dune := add("Dune", "Frank Herbert", "9780441013593")
+	pct := add("100% Pure", "Jane Doe", "")
+	add("100 Years", "Gabriel García Márquez", "")
+	reading := add("Reading One", "Jane Doe", "")
+	dropped := add("Dropped One", "Someone", "")
+
+	day := func(d int) time.Time { return time.Date(2024, 1, d, 0, 0, 0, 0, time.UTC) }
+	ev := func(u uuid.UUID, id int64, typ model.EventType, d int) {
+		must(t, db.InsertEvent(ctx, &model.Event{UserID: u, BookID: id, Type: typ, Date: day(d)}))
+	}
+	ev(uid, dune, model.EventReading, 1)
+	ev(uid, dune, model.EventFinished, 5)
+	ev(uid, reading, model.EventReading, 1)
+	ev(uid, dropped, model.EventReading, 1)
+	ev(uid, dropped, model.EventDropped, 3)
+	ev(other, pct, model.EventFinished, 2) // other user's events must not leak
+	must(t, db.SetToRead(ctx, uid, pct, true))
+
+	titles := func(f BookFilter, u uuid.UUID) []string {
+		t.Helper()
+		books, err := db.ListBooks(ctx, u, f.Apply(u))
+		must(t, err)
+		var out []string
+		for _, b := range books {
+			out = append(out, b.Title)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, tc := range []struct {
+		f    BookFilter
+		want []string
+	}{
+		{BookFilter{Query: "dune"}, []string{"Dune"}},                     // title, case-insensitive
+		{BookFilter{Query: "herbert"}, []string{"Dune"}},                  // author
+		{BookFilter{Query: "9780441013593"}, []string{"Dune"}},            // ISBN
+		{BookFilter{Query: "100%"}, []string{"100% Pure"}},                // % is literal
+		{BookFilter{Query: "jane"}, []string{"100% Pure", "Reading One"}}, // shared author
+		{BookFilter{Query: "  "}, []string{"100 Years", "100% Pure", "Dropped One", "Dune", "Reading One"}},
+		{BookFilter{Status: "finished"}, []string{"Dune"}},
+		{BookFilter{Status: "reading"}, []string{"Reading One"}},
+		{BookFilter{Status: "dropped"}, []string{"Dropped One"}},
+		{BookFilter{Status: "to_read"}, []string{"100% Pure"}},
+		{BookFilter{Status: "unread"}, []string{"100 Years", "100% Pure"}},
+		{BookFilter{Query: "jane", Status: "reading"}, []string{"Reading One"}},
+		{BookFilter{Status: "bogus"}, []string{"100 Years", "100% Pure", "Dropped One", "Dune", "Reading One"}},
+	} {
+		if got := titles(tc.f, uid); !slices.Equal(got, tc.want) {
+			t.Errorf("%+v: got %q, want %q", tc.f, got, tc.want)
+		}
+	}
+	if got := titles(BookFilter{Status: "finished"}, other); !slices.Equal(got, []string{"100% Pure"}) {
+		t.Errorf("other user finished: got %q", got)
 	}
 }

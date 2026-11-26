@@ -6,12 +6,16 @@ import (
 )
 
 templ BookList(books []*model.Book) {
-	<div class="px-4 py-6 sm:px-0">
-		<div class="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-			for _, book := range books {
-				@BookCard(book)
-			}
-		</div>
+	<div id="book-list" class="px-4 py-6 sm:px-0">
+		if len(books) == 0 {
+			<p class="text-foreground3 py-12 text-center">No books found.</p>
+		} else {
+			<div class="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+				for _, book := range books {
+					@BookCard(book)
+				}
+			</div>
+		}
 	</div>
 }
 

@@ -16,6 +16,7 @@ import (
 	"xiazki/web/template/author"
 	"xiazki/web/template/book"
 	"xiazki/web/template/books"
+	"xiazki/web/template/components"
 	"xiazki/web/template/opinions"
 
 	"github.com/google/uuid"
@@ -24,12 +25,19 @@ import (
 
 func bookURL(id int64) string { return "/book/" + strconv.FormatInt(id, 10) }
 
+// GetBooks lists books, filtered by ?q= and ?status=. The search form swaps
+// just the list (#book-list); everything else gets the full page.
 func (h *Handler) GetBooks(c echo.Context) error {
-	b, err := h.db.ListBooks(c.Request().Context(), currentUser(c).ID, nil)
+	f := database.BookFilter{Query: c.QueryParam("q"), Status: c.QueryParam("status")}
+	user := currentUser(c)
+	b, err := h.db.ListBooks(c.Request().Context(), user.ID, f.Apply(user.ID))
 	if err != nil {
 		return err
 	}
-	return Render(c, books.Show(books.Data{Books: b}))
+	if c.Request().Header.Get("HX-Request") == "true" && c.Request().Header.Get("HX-Target") == "book-list" {
+		return Render(c, components.BookList(b))
+	}
+	return Render(c, books.Show(books.Data{Books: b, Query: f.Query, Status: f.Status}))
 }
 
 func (h *Handler) GetPerson(c echo.Context) error {

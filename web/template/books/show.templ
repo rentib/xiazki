@@ -7,11 +7,54 @@ import (
 )
 
 type Data struct {
-	Books []*model.Book
+	Books  []*model.Book
+	Query  string
+	Status string
+}
+
+var statuses = []struct{ Value, Label string }{
+	{"", "All books"},
+	{"reading", "Reading"},
+	{"finished", "Finished"},
+	{"dropped", "Dropped"},
+	{"to_read", "To read"},
+	{"unread", "Unread"},
 }
 
 templ Show(data Data) {
 	@layout.Base("Books") {
+		@Search(data)
 		@components.BookList(data.Books)
 	}
+}
+
+// Search filters the list in place (and in the URL) as the user types.
+templ Search(data Data) {
+	<form
+		class="flex flex-col gap-2 px-4 pt-6 sm:flex-row sm:px-0"
+		role="search"
+		hx-get="/books"
+		hx-target="#book-list"
+		hx-swap="outerHTML"
+		hx-push-url="true"
+		hx-trigger="input changed delay:300ms from:find input, change from:find select, submit"
+	>
+		<input
+			type="search"
+			name="q"
+			value={ data.Query }
+			placeholder="Search title, author, series or ISBN"
+			aria-label="Search books"
+			class="bg-background border-gray focus:border-blue-light focus:ring-blue-light block w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2"
+		/>
+		<select
+			name="status"
+			aria-label="Reading status"
+			class="bg-background border-gray focus:border-blue-light focus:ring-blue-light rounded-md border px-3 py-2 focus:outline-none focus:ring-2 sm:w-48"
+		>
+			for _, s := range statuses {
+				<option value={ s.Value } selected?={ s.Value == data.Status }>{ s.Label }</option>
+			}
+		</select>
+	</form>
 }

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"xiazki/internal/model"
@@ -31,6 +32,58 @@ func eventOrder(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQuery {
 
 func creditOrder(q *bun.SelectQuery) *bun.SelectQuery {
 	return q.Order("credit.position")
+}
+
+// BookFilter narrows ListBooks. Query matches title, series, ISBN or a
+// credited person's name; Status is one of BookStatuses (else ignored).
+type BookFilter struct {
+	Query  string
+	Status string
+}
+
+// BookStatuses are the values BookFilter.Status understands. A book's status
+// is its "latest" event in eventOrder (finished > dropped > reading).
+var BookStatuses = []string{"reading", "finished", "dropped", "to_read", "unread"}
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// Apply returns a ListBooks filter for the given user's view.
+func (f BookFilter) Apply(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQuery {
+	return func(q *bun.SelectQuery) *bun.SelectQuery {
+		if query := strings.TrimSpace(f.Query); query != "" {
+			like := "%" + likeEscaper.Replace(query) + "%"
+			q = q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
+				return q.Where(`book.title LIKE ? ESCAPE '\'`, like).
+					WhereOr(`book.series_name LIKE ? ESCAPE '\'`, like).
+					WhereOr("book.isbn10 = ? OR book.isbn13 = ?", query, query).
+					WhereOr(`EXISTS (SELECT 1 FROM book_people AS bp JOIN people AS p ON p.id = bp.person_id
+						WHERE bp.book_id = book.id AND p.name LIKE ? ESCAPE '\')`, like)
+			})
+		}
+		ev := func(not bool, types ...model.EventType) (string, []any) {
+			cond := "EXISTS (SELECT 1 FROM events AS e WHERE e.book_id = book.id AND e.user_id = ? AND e.type IN (?))"
+			if not {
+				cond = "NOT " + cond
+			}
+			return cond, []any{userID, bun.In(types)}
+		}
+		where := func(cond string, args []any) { q = q.Where(cond, args...) }
+		switch f.Status {
+		case "finished":
+			where(ev(false, model.EventFinished))
+		case "dropped":
+			where(ev(false, model.EventDropped))
+			where(ev(true, model.EventFinished))
+		case "reading":
+			where(ev(false, model.EventReading))
+			where(ev(true, model.EventFinished, model.EventDropped))
+		case "unread":
+			where(ev(true, model.EventReading, model.EventFinished, model.EventDropped))
+		case "to_read":
+			q = q.Where("EXISTS (SELECT 1 FROM to_read AS tr WHERE tr.book_id = book.id AND tr.user_id = ?)", userID)
+		}
+		return q
+	}
 }
 
 // ListBooks returns books (newest first) with people and the user's events.
