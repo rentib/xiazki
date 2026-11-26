@@ -43,6 +43,16 @@ func main() {
 			return nil
 		},
 	}))
+	if os.Getenv("APP_ENV") != "prod" {
+		// Never let the browser cache anything in dev, so live reloads
+		// always pick up fresh CSS/JS and HTML.
+		e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
+			return func(c echo.Context) error {
+				c.Response().Header().Set("Cache-Control", "no-store")
+				return next(c)
+			}
+		})
+	}
 	e.Use(middleware.Recover())
 	e.Use(middleware.Secure())
 	e.Use(middleware.CSRFWithConfig(middleware.CSRFConfig{

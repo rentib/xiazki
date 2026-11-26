@@ -54,6 +54,7 @@ Register
 
 ## Building
 - go 1.26
+- node/npm (for the tailwind CLI)
 
 ```sh
 make xiazki
@@ -61,10 +62,14 @@ make xiazki
 
 ## Developing
 - go 1.26
-- [templ](https://templ.guide/quick-start/installation) 0.3.1100
-- [tailwind](https://tailwindcss.com/docs/installation/tailwind-cli) 4.3
-- [air](https://github.com/air-verse/air)
+- node/npm
+
+[templ](https://templ.guide) and [air](https://github.com/air-verse/air) are
+pinned as Go tools in `go.mod` (run via `go tool`), so no separate install is
+needed.
 
 ```sh
 make dev
 ```
+
+Then open http://localhost:7331 (templ's live-reload proxy in front of :8080).

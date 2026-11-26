@@ -1,54 +1,63 @@
+TEMPL    := go tool templ
+AIR      := go tool air
+TAILWIND := npx @tailwindcss/cli --input ./assets/css/input.css --output ./web/static/css/tailwind.css
+
 all: xiazki
 
 xiazki: templ tailwind
-	go build -o xiazki ./cmd/xiazki/main.go
+	go build -o xiazki ./cmd/xiazki
 
-dev:
-	@make -j4 dev-server dev-templ dev-tailwind dev-sync
+node_modules: package.json package-lock.json
+	npm ci
+	@touch node_modules
+
+templ:
+	$(TEMPL) generate --include-version --log-level=warn
+
+tailwind: node_modules
+	$(TAILWIND) --optimize --minify
+
+dev: node_modules
+	@echo ">> open http://localhost:7331 (templ live-reload proxy)"
+	@$(MAKE) --no-print-directory -j4 dev-server dev-templ dev-tailwind dev-sync
 
 dev-server:
-	air \
-		--build.bin "./tmp/xiazki" \
-		--build.cmd "go build -o ./tmp/xiazki ./cmd/xiazki/" \
+	TEMPL_DEV_MODE=true $(AIR) \
+		--build.cmd "go build -o ./tmp/xiazki ./cmd/xiazki" \
+		--build.entrypoint "./tmp/xiazki" \
 		--build.delay "100" \
-		--build.exclude_dir "assets,tmp,node_modules" \
-		--build.exclude_regex "_test.go" \
 		--build.include_ext "go" \
-		--build.log "./tmp/server-build-errors.log"
+		--build.exclude_dir "assets,tmp,node_modules,web/static" \
+		--build.exclude_regex "_test\\.go$$" \
+		--misc.clean_on_exit "true"
 
 dev-templ:
-	templ generate \
+	$(TEMPL) generate \
 		--watch \
 		--proxy="http://localhost:8080" \
-		--open-browser="false" \
+		--open-browser=false \
 		--include-version \
 		--log-level=warn
 
 dev-tailwind:
-	npx @tailwindcss/cli \
-		--input ./assets/css/input.css \
-		--output ./web/static/css/tailwind.css \
-		--watch
+	$(TAILWIND) --watch=always
 
 dev-sync:
-	air \
-		--build.bin "true" \
-		--build.cmd "templ generate --notify-proxy" \
+	$(AIR) \
+		--build.cmd "$(TEMPL) generate --notify-proxy" \
+		--build.entrypoint "true" \
 		--build.delay "100" \
-		--build.exclude_dir "assets" \
-		--build.include_ext "css,js" \
-		--build.log "./tmp/sync-build-errors.log"
+		--build.include_dir "web/static" \
+		--build.include_ext "css,js"
 
-templ:
-	templ generate \
-		--include-version \
-		--log-level=warn
+lint:
+	golangci-lint run
 
-tailwind:
-	npx @tailwindcss/cli \
-		--input ./assets/css/input.css \
-		--output ./web/static/css/tailwind.css \
-		--optimize \
-		--minify
+fmt:
+	gofmt -w cmd internal
+	npx prettier --write "web/**/*.templ"
 
-.PHONY: all templ tailwind dev templ-dev tailwind-dev
+clean:
+	rm -rf tmp xiazki
+
+.PHONY: all templ tailwind dev dev-server dev-templ dev-tailwind dev-sync lint fmt clean
