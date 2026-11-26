@@ -50,6 +50,9 @@ dev-sync:
 		--build.include_dir "web/static" \
 		--build.include_ext "css,js"
 
+seed:
+	go run ./cmd/seed
+
 lint:
 	golangci-lint run
 
@@ -60,4 +63,4 @@ fmt:
 clean:
 	rm -rf tmp xiazki
 
-.PHONY: all templ tailwind dev dev-server dev-templ dev-tailwind dev-sync lint fmt clean
+.PHONY: all templ tailwind dev dev-server dev-templ dev-tailwind dev-sync seed lint fmt clean

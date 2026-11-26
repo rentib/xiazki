@@ -91,3 +91,7 @@ make dev
 ```
 
 Then open http://localhost:7331 (templ's live-reload proxy in front of :8080).
+
+On a fresh database, `make seed` adds a `dev`/`dev` admin, ~30 real books
+(fetched by ISBN from `cmd/seed/isbns.txt`, with covers) and some reading
+activity. It refuses to run with `APP_ENV=prod` or on a non-empty database.
