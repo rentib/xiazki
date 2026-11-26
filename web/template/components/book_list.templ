@@ -20,7 +20,7 @@ templ BookCard(book *model.Book) {
 		<div class="flex justify-center overflow-hidden">
 			<a href={ "/book/" + strconv.FormatInt(book.ID, 10) } class="aspect-3/4 block w-full">
 				<img
-					src={ getCoverURL(book.CoverURL) }
+					src={ book.CoverSrc() }
 					alt={ book.Title }
 					class="h-full w-full object-contain"
 				/>
@@ -66,11 +66,4 @@ templ BookCard(book *model.Book) {
 			</div>
 		</div>
 	</div>
-}
-
-func getCoverURL(coverURL string) string {
-	if coverURL != "" {
-		return coverURL
-	}
-	return "/static/img/cover.jpeg"
 }

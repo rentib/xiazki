@@ -84,9 +84,9 @@ func BookCard(book *model.Book) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var4 string
-		templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(getCoverURL(book.CoverURL)).ResolveURL(ctx)
+		templ_7745c5c3_Var4, templ_7745c5c3_Err = templruntime.NewAttributeExpression(book.CoverSrc()).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/components/book_list.templ`, Line: 23, Col: 37}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/components/book_list.templ`, Line: 23, Col: 26}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4)
 		if templ_7745c5c3_Err != nil {
@@ -280,13 +280,6 @@ func BookCard(book *model.Book) templ.Component {
 		}
 		return nil
 	})
-}
-
-func getCoverURL(coverURL string) string {
-	if coverURL != "" {
-		return coverURL
-	}
-	return "/static/img/cover.jpeg"
 }
 
 var _ = templruntime.GeneratedTemplate

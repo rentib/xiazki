@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"xiazki/internal/covers"
 	"xiazki/internal/utils"
 	"xiazki/internal/model"
 	"xiazki/web/template/components"
@@ -26,7 +27,9 @@ type BookFormValues struct {
 	PageCount    string `json:"page_count,omitempty" form:"page_count"`
 	SeriesName   string `json:"series_name,omitempty" form:"series_name"`
 	SeriesNumber string `json:"series_number,omitempty" form:"series_number"`
-	CoverURL     string `json:"cover_url,omitempty" form:"cover_url"`
+	CoverURL     string `json:"cover_url,omitempty" form:"cover_url"` // remote image, downloaded on save
+	Cover        string `json:"cover,omitempty" form:"cover"`         // current stored cover file
+	RemoveCover  bool   `json:"remove_cover,omitempty" form:"remove_cover"`
 }
 
 func (b BookFormValues) Validate() map[string]string {
@@ -52,6 +55,9 @@ func (b BookFormValues) Validate() map[string]string {
 	}
 	if b.ISBN13 != "" && !utils.IsValidISBN13(b.ISBN13) {
 		errors["isbn13"] = "Invalid ISBN-13"
+	}
+	if b.Cover != "" && !covers.ValidName(b.Cover) {
+		errors["cover_url"] = "Invalid cover"
 	}
 	if u, err := url.Parse(b.CoverURL); b.CoverURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https")) {
 		errors["cover_url"] = "Must be an http(s) URL"
@@ -79,7 +85,7 @@ func (b BookFormValues) ToBook() *model.Book {
 		PageCount:    pageCount,
 		SeriesName:   b.SeriesName,
 		SeriesNumber: seriesNumber,
-		CoverURL:     b.CoverURL,
+		Cover:        b.Cover,
 	}
 }
 
@@ -105,7 +111,7 @@ func BookToBookFormValues(book model.Book) BookFormValues {
 		PageCount:    itoa(book.PageCount),
 		SeriesName:   book.SeriesName,
 		SeriesNumber: itoa(book.SeriesNumber),
-		CoverURL:     book.CoverURL,
+		Cover:        book.Cover,
 	}
 }
 
@@ -153,6 +159,7 @@ templ FormAdd(data Data) {
 	<form
 		id="book-form"
 		class="max-w-2xl space-y-6"
+		hx-encoding="multipart/form-data"
 		hx-post="/add_book"
 		hx-target="this"
 		hx-swap="outerHTML"
@@ -171,6 +178,7 @@ templ FormEdit(data Data) {
 	<form
 		id="book-form"
 		class="max-w-2xl space-y-6"
+		hx-encoding="multipart/form-data"
 		hx-put={ "/book/" + strconv.FormatInt(data.BookID, 10) + "/edit" }
 		hx-target="this"
 		hx-swap="outerHTML"
@@ -210,5 +218,30 @@ templ BookFormFields(data Data) {
 		@components.Input("series_name", "Series Name", "", "text", Errors, Values.SeriesName)
 		@components.Input("series_number", "Series Number", "", "number", Errors, Values.SeriesNumber)
 	</div>
-	@components.Input("cover_url", "Cover URL", "", "url", Errors, Values.CoverURL)
+	<div class="space-y-3">
+		if Values.Cover != "" {
+			<input type="hidden" name="cover" value={ Values.Cover }/>
+			<div class="flex items-end gap-4">
+				<img src={ "/covers/" + Values.Cover } alt="Current cover" class="h-40 rounded-md shadow-sm"/>
+				<label class="flex items-center gap-2 text-sm">
+					<input type="checkbox" name="remove_cover" value="true"/>
+					Remove cover
+				</label>
+			</div>
+		}
+		@components.Input("cover_url", "Cover URL", "Downloaded when you save", "url", Errors, Values.CoverURL)
+		<div>
+			<label for="cover_file" class="text-foreground2 mb-1 block text-sm font-medium">Or upload an image</label>
+			<input
+				type="file"
+				id="cover_file"
+				name="cover_file"
+				accept="image/jpeg,image/png,image/webp,image/gif"
+				class="text-sm"
+			/>
+			if msg, ok := Errors["cover_file"]; ok {
+				<p class="text-red mt-1 text-sm">{ msg }</p>
+			}
+		</div>
+	</div>
 }

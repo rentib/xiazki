@@ -33,7 +33,7 @@ templ MainInfo(data Data) {
 templ CoverImage(data Data) {
 	<div class="flex items-start justify-center p-4 md:w-1/3 md:p-8">
 		<img
-			src={ getCoverURL(data.Book.CoverURL) }
+			src={ data.Book.CoverSrc() }
 			alt={ data.Book.Title }
 			class="h-80 w-52 rounded-lg object-cover shadow-md transition-shadow duration-300 hover:shadow-lg md:h-96 md:w-64"
 		/>
@@ -340,11 +340,4 @@ templ Events(data Data) {
 			</div>
 		}
 	</div>
-}
-
-func getCoverURL(coverURL string) string {
-	if coverURL != "" {
-		return coverURL
-	}
-	return "/static/img/cover.jpeg"
 }

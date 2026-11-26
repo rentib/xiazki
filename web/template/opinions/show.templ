@@ -47,9 +47,9 @@ templ Title(data Data) {
 				}
 			}
 		</div>
-		if data.Book.CoverURL != "" {
+		if data.Book.Cover != "" {
 			<img
-				src={ data.Book.CoverURL }
+				src={ data.Book.CoverSrc() }
 				alt={ "Cover of " + data.Book.Title }
 				class="h-32 w-24 rounded-md object-cover shadow-md"
 			/>

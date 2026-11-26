@@ -205,3 +205,11 @@ func (db *DB) MergePeople(ctx context.Context, keepID, dupID int64) error {
 }
 
 func nullStr(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
+
+// UsedCovers lists the cover files referenced by any book.
+func (db *DB) UsedCovers(ctx context.Context) ([]string, error) {
+	var names []string
+	err := db.NewSelect().Model((*model.Book)(nil)).Distinct().Column("cover").
+		Where("cover IS NOT NULL").Scan(ctx, &names)
+	return names, err
+}

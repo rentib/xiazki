@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"xiazki/internal/covers"
 	"xiazki/internal/database"
 	"xiazki/internal/model"
 	"xiazki/internal/services/googlebooks"
@@ -26,6 +27,7 @@ type Fetcher interface {
 }
 
 type Config struct {
+	CoversDir         string // where cover images are stored
 	GoogleBooksAPIKey string
 	SecureCookies     bool // set Secure on cookies (HTTPS)
 	OpenRegistration  bool // anyone may register; otherwise only the first user
@@ -34,18 +36,26 @@ type Config struct {
 type Handler struct {
 	db      *database.DB
 	cfg     Config
+	covers  *covers.Store
 	fetcher []Fetcher
 }
 
-func NewHandler(db *database.DB, cfg Config) *Handler {
-	return &Handler{
-		db:  db,
-		cfg: cfg,
+func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
+	store, err := covers.New(cfg.CoversDir)
+	if err != nil {
+		return nil, err
+	}
+	h := &Handler{
+		db:     db,
+		cfg:    cfg,
+		covers: store,
 		fetcher: []Fetcher{
 			googlebooks.NewFetcher(cfg.GoogleBooksAPIKey),
 			openlibrary.NewFetcher(),
 		},
 	}
+	h.sweepCovers(context.Background())
+	return h, nil
 }
 
 // Render renders a component with the CSRF token available to templates.

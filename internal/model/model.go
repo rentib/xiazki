@@ -12,7 +12,7 @@ import (
 
 // SchemaVersion must be bumped whenever any model below changes. A database
 // with a different version is refused at startup (there are no migrations).
-const SchemaVersion = 1
+const SchemaVersion = 2
 
 // Models lists every table, in creation order (referenced tables first).
 var Models = []any{
@@ -97,7 +97,8 @@ type Book struct {
 	PageCount    int64  `bun:"page_count,nullzero"`
 	SeriesName   string `bun:"series_name,nullzero"`
 	SeriesNumber int64  `bun:"series_number,nullzero"`
-	CoverURL     string `bun:"cover_url,nullzero"`
+	Cover        string `bun:"cover,nullzero"` // file name in the cover store
+	CoverURL     string `bun:"-"`              // remote cover, set by fetchers for autofill
 	Timestamps
 
 	Credits []*Credit `bun:"rel:has-many,join:id=book_id"`
@@ -136,6 +137,14 @@ func (b *Book) JoinCredits() {
 			b.Credits = append(b.Credits, &Credit{BookID: b.ID, Role: role, Position: i, Person: p})
 		}
 	}
+}
+
+// CoverSrc is the URL to display the book's cover.
+func (b *Book) CoverSrc() string {
+	if b.Cover == "" {
+		return "/static/img/cover.jpeg"
+	}
+	return "/covers/" + b.Cover
 }
 
 // PublishDateDisplay renders a partial date ("2006", "Jan 2006", "Jan 2, 2006").

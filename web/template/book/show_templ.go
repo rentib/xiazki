@@ -139,9 +139,9 @@ func CoverImage(data Data) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var5 string
-		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(getCoverURL(data.Book.CoverURL)).ResolveURL(ctx)
+		templ_7745c5c3_Var5, templ_7745c5c3_Err = templruntime.NewAttributeExpression(data.Book.CoverSrc()).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/book/show.templ`, Line: 36, Col: 40}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/book/show.templ`, Line: 36, Col: 29}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5)
 		if templ_7745c5c3_Err != nil {
@@ -1293,13 +1293,6 @@ func Events(data Data) templ.Component {
 		}
 		return nil
 	})
-}
-
-func getCoverURL(coverURL string) string {
-	if coverURL != "" {
-		return coverURL
-	}
-	return "/static/img/cover.jpeg"
 }
 
 var _ = templruntime.GeneratedTemplate

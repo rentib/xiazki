@@ -4,3 +4,4 @@ xiazki.db*
 /xiazki
 *_templ.txt
 web/static/css/tailwind.css
+/covers/

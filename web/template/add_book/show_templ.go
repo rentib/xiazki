@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"xiazki/internal/covers"
 	"xiazki/internal/model"
 	"xiazki/internal/utils"
 	"xiazki/web/template/components"
@@ -35,7 +36,9 @@ type BookFormValues struct {
 	PageCount    string `json:"page_count,omitempty" form:"page_count"`
 	SeriesName   string `json:"series_name,omitempty" form:"series_name"`
 	SeriesNumber string `json:"series_number,omitempty" form:"series_number"`
-	CoverURL     string `json:"cover_url,omitempty" form:"cover_url"`
+	CoverURL     string `json:"cover_url,omitempty" form:"cover_url"` // remote image, downloaded on save
+	Cover        string `json:"cover,omitempty" form:"cover"`         // current stored cover file
+	RemoveCover  bool   `json:"remove_cover,omitempty" form:"remove_cover"`
 }
 
 func (b BookFormValues) Validate() map[string]string {
@@ -61,6 +64,9 @@ func (b BookFormValues) Validate() map[string]string {
 	}
 	if b.ISBN13 != "" && !utils.IsValidISBN13(b.ISBN13) {
 		errors["isbn13"] = "Invalid ISBN-13"
+	}
+	if b.Cover != "" && !covers.ValidName(b.Cover) {
+		errors["cover_url"] = "Invalid cover"
 	}
 	if u, err := url.Parse(b.CoverURL); b.CoverURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https")) {
 		errors["cover_url"] = "Must be an http(s) URL"
@@ -88,7 +94,7 @@ func (b BookFormValues) ToBook() *model.Book {
 		PageCount:    pageCount,
 		SeriesName:   b.SeriesName,
 		SeriesNumber: seriesNumber,
-		CoverURL:     b.CoverURL,
+		Cover:        b.Cover,
 	}
 }
 
@@ -114,7 +120,7 @@ func BookToBookFormValues(book model.Book) BookFormValues {
 		PageCount:    itoa(book.PageCount),
 		SeriesName:   book.SeriesName,
 		SeriesNumber: itoa(book.SeriesNumber),
-		CoverURL:     book.CoverURL,
+		Cover:        book.Cover,
 	}
 }
 
@@ -170,7 +176,7 @@ func Show(data Data) templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(h1[data.Op])
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 132, Col: 69}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 138, Col: 69}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -222,7 +228,7 @@ func FormAdd(data Data) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<form id=\"book-form\" class=\"max-w-2xl space-y-6\" hx-post=\"/add_book\" hx-target=\"this\" hx-swap=\"outerHTML\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 4, "<form id=\"book-form\" class=\"max-w-2xl space-y-6\" hx-encoding=\"multipart/form-data\" hx-post=\"/add_book\" hx-target=\"this\" hx-swap=\"outerHTML\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -255,14 +261,14 @@ func FormEdit(data Data) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<form id=\"book-form\" class=\"max-w-2xl space-y-6\" hx-put=\"")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, "<form id=\"book-form\" class=\"max-w-2xl space-y-6\" hx-encoding=\"multipart/form-data\" hx-put=\"")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/book/" + strconv.FormatInt(data.BookID, 10) + "/edit").Resolve(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 174, Col: 66}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 182, Col: 66}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 		if templ_7745c5c3_Err != nil {
@@ -375,11 +381,70 @@ func BookFormFields(data Data) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 13, "</div><div class=\"space-y-3\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = components.Input("cover_url", "Cover URL", "", "url", Errors, Values.CoverURL).Render(ctx, templ_7745c5c3_Buffer)
+		if Values.Cover != "" {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 14, "<input type=\"hidden\" name=\"cover\" value=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var8 string
+			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(Values.Cover).Resolve(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 223, Col: 57}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "\"><div class=\"flex items-end gap-4\"><img src=\"")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var9 string
+			templ_7745c5c3_Var9, templ_7745c5c3_Err = templruntime.NewAttributeExpression("/covers/" + Values.Cover).ResolveURL(ctx)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 225, Col: 40}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var9)
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "\" alt=\"Current cover\" class=\"h-40 rounded-md shadow-sm\"> <label class=\"flex items-center gap-2 text-sm\"><input type=\"checkbox\" name=\"remove_cover\" value=\"true\"> Remove cover</label></div>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = components.Input("cover_url", "Cover URL", "Downloaded when you save", "url", Errors, Values.CoverURL).Render(ctx, templ_7745c5c3_Buffer)
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 17, "<div><label for=\"cover_file\" class=\"text-foreground2 mb-1 block text-sm font-medium\">Or upload an image</label> <input type=\"file\" id=\"cover_file\" name=\"cover_file\" accept=\"image/jpeg,image/png,image/webp,image/gif\" class=\"text-sm\"> ")
+		if templ_7745c5c3_Err != nil {
+			return templ_7745c5c3_Err
+		}
+		if msg, ok := Errors["cover_file"]; ok {
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 18, "<p class=\"text-red mt-1 text-sm\">")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			var templ_7745c5c3_Var10 string
+			templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(msg)
+			if templ_7745c5c3_Err != nil {
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/add_book/show.templ`, Line: 243, Col: 42}
+			}
+			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 19, "</p>")
+			if templ_7745c5c3_Err != nil {
+				return templ_7745c5c3_Err
+			}
+		}
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "</div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -34,11 +34,19 @@ func main() {
 	defer func() { _ = database.Close() }()
 
 	prod := os.Getenv("APP_ENV") == "prod"
-	h := handler.NewHandler(database, handler.Config{
+	coversDir := os.Getenv("COVERS_DIR")
+	if coversDir == "" {
+		coversDir = "covers"
+	}
+	h, err := handler.NewHandler(database, handler.Config{
+		CoversDir:         coversDir,
 		GoogleBooksAPIKey: os.Getenv("GOOGLE_BOOKS_API_KEY"),
 		SecureCookies:     prod,
 		OpenRegistration:  os.Getenv("REGISTRATION") == "open",
 	})
+	if err != nil {
+		log.Fatal(err)
+	}
 	e := echo.New()
 	e.HTTPErrorHandler = handler.ErrorHandler
 	// Trust X-Forwarded-For only from loopback/private proxies.
@@ -110,12 +118,14 @@ func main() {
 	e.GET("/person/:id", h.GetPerson, auth)
 	e.GET("/profile", h.GetProfile, auth)
 	e.GET("/admin", h.GetAdmin, auth, admin)
+	e.GET("/covers/:name", h.GetCover, auth)
 	e.GET("/add_book/autofill/sse", h.GetAddBookAutofillSSE, auth) // EventSource can't set headers
 
 	// htmx fragments and mutations
 	e.GET("/add_book/autofill", h.GetAddBookAutofill, auth, hx)
-	e.POST("/add_book", h.PostAddBook, auth, hx)
-	e.PUT("/book/:id/edit", h.PutBookEdit, auth, hx)
+	upload := middleware.BodyLimit("12M") // cover images are capped at 10 MB
+	e.POST("/add_book", h.PostAddBook, auth, hx, upload)
+	e.PUT("/book/:id/edit", h.PutBookEdit, auth, hx, upload)
 	e.DELETE("/book/:id", h.DeleteBook, auth, hx, admin)
 	e.GET("/book/:id/stats", h.GetBookStats, auth, hx)
 	e.POST("/book/:id/rate", h.PostBookRate, auth, hx)

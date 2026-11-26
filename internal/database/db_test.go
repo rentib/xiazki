@@ -11,6 +11,7 @@ import (
 	"xiazki/internal/model"
 
 	"github.com/google/uuid"
+	"github.com/uptrace/bun"
 )
 
 func newDB(t *testing.T) (*DB, uuid.UUID) {
@@ -118,6 +119,12 @@ func TestBookLifecycle(t *testing.T) {
 	}
 	if err := db.DeleteEvent(ctx, books[1].Events[0].ID, uuid.New()); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("other user deleted event: %v", err)
+	}
+
+	_, err = db.NewUpdate().Model((*model.Book)(nil)).Set("cover = ?", "a.png").Where("id IN (?)", bun.In([]int64{b.ID, b2.ID})).Exec(ctx)
+	must(t, err)
+	if used, err := db.UsedCovers(ctx); err != nil || len(used) != 1 || used[0] != "a.png" {
+		t.Fatalf("UsedCovers = %v, %v", used, err)
 	}
 
 	_, err = db.NewDelete().Model((*model.Book)(nil)).Where("id = ?", b.ID).Exec(ctx)

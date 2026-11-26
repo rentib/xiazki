@@ -1,10 +1,15 @@
 package handler
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
+	"xiazki/internal/covers"
 	"xiazki/internal/database"
 	"xiazki/internal/model"
 	"xiazki/web/template/add_book"
@@ -66,6 +71,7 @@ func (h *Handler) DeleteBook(c echo.Context) error {
 	if _, err := h.db.NewDelete().Model((*model.Book)(nil)).Where("id = ?", id).Exec(c.Request().Context()); err != nil {
 		return err
 	}
+	h.sweepCovers(c.Request().Context())
 	return HxRedirect(c, "/books")
 }
 
@@ -104,7 +110,14 @@ func (h *Handler) saveBook(c echo.Context, op add_book.Operation, id int64) erro
 	if err := c.Bind(&v); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
 	}
-	data := add_book.Data{Op: op, BookID: id, Values: v, Errors: v.Validate()}
+	data := add_book.Data{Op: op, BookID: id, Errors: v.Validate()}
+	if len(data.Errors) == 0 {
+		if field, err := h.resolveCover(c, &v); err != nil {
+			msg := err.Error()
+			data.Errors[field] = strings.ToUpper(msg[:1]) + msg[1:]
+		}
+	}
+	data.Values = v
 	if len(data.Errors) == 0 {
 		b := v.ToBook()
 		b.ID = id
@@ -115,6 +128,9 @@ func (h *Handler) saveBook(c echo.Context, op add_book.Operation, id int64) erro
 			err = h.db.UpdateBook(c.Request().Context(), b)
 		}
 		if err == nil {
+			if id != 0 {
+				h.sweepCovers(c.Request().Context()) // the old cover may be unused now
+			}
 			return HxRedirect(c, bookURL(b.ID))
 		}
 		if !errors.Is(err, database.ErrConflict) {
@@ -126,6 +142,54 @@ func (h *Handler) saveBook(c echo.Context, op add_book.Operation, id int64) erro
 		return Render(c, add_book.FormEdit(data))
 	}
 	return Render(c, add_book.FormAdd(data))
+}
+
+// resolveCover sets v.Cover from, in order: an uploaded file, the cover URL
+// (downloaded now), the "remove" checkbox, or the existing cover. On error
+// it returns the form field to report it on.
+func (h *Handler) resolveCover(c echo.Context, v *add_book.BookFormValues) (string, error) {
+	fh, err := c.FormFile("cover_file")
+	switch {
+	case err == nil:
+		f, err := fh.Open()
+		if err != nil {
+			return "cover_file", err
+		}
+		defer func() { _ = f.Close() }()
+		if v.Cover, err = h.covers.Save(f); err != nil {
+			return "cover_file", err
+		}
+	case !errors.Is(err, http.ErrMissingFile) && !errors.Is(err, http.ErrNotMultipart):
+		return "cover_file", err
+	case v.CoverURL != "":
+		if v.Cover, err = h.covers.Fetch(c.Request().Context(), v.CoverURL); err != nil {
+			return "cover_url", fmt.Errorf("couldn't download cover: %w", err)
+		}
+	case v.RemoveCover:
+		v.Cover = ""
+	}
+	v.CoverURL = ""
+	return "", nil
+}
+
+func (h *Handler) sweepCovers(ctx context.Context) {
+	used, err := h.db.UsedCovers(ctx)
+	if err == nil {
+		err = h.covers.Sweep(used)
+	}
+	if err != nil {
+		log.Printf("sweep covers: %v", err)
+	}
+}
+
+// GetCover serves a stored cover; names are content hashes, so cache forever.
+func (h *Handler) GetCover(c echo.Context) error {
+	name := c.Param("name")
+	if !covers.ValidName(name) {
+		return echo.NewHTTPError(http.StatusNotFound, "Not found")
+	}
+	c.Response().Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	return c.File(h.covers.Path(name))
 }
 
 // ---- reviews ----
