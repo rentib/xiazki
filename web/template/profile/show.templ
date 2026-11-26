@@ -21,12 +21,8 @@ func (cpfv ChangePasswordFormValues) Validate(user *model.User) map[string]strin
 		errors["current_password"] = "Current password is incorrect"
 	}
 
-	if cpfv.NewPassword == "" {
-		errors["new_password"] = "New password is required"
-	} else if len(cpfv.NewPassword) < 8 {
-		errors["new_password"] = "New password must be at least 8 characters"
-	} else if len(cpfv.NewPassword) > 128 {
-		errors["new_password"] = "New password must be at most 128 characters"
+	if msg := model.ValidatePassword(cpfv.NewPassword); msg != "" {
+		errors["new_password"] = msg
 	}
 
 	if cpfv.ConfirmPassword == "" {

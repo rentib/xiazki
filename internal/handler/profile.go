@@ -9,19 +9,13 @@ import (
 )
 
 func (h *Handler) GetProfile(c echo.Context) error {
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 
 	return Render(c, profile.Show(profile.Data{User: user}))
 }
 
 func (h *Handler) PostUserChangePassword(c echo.Context) error {
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 
 	var cpfv profile.ChangePasswordFormValues
 	if err := c.Bind(&cpfv); err != nil {
@@ -29,23 +23,20 @@ func (h *Handler) PostUserChangePassword(c echo.Context) error {
 	}
 
 	if errors := cpfv.Validate(user); len(errors) > 0 {
-		return Render(c, profile.ChangePasswordForm(profile.Data{
-			User:   user,
-			Values: cpfv,
-			Errors: errors,
-		}))
+		// don't echo passwords back into the form
+		return Render(c, profile.ChangePasswordForm(profile.Data{User: user, Errors: errors}))
 	}
-
 	if err := user.SetPassword(cpfv.NewPassword); err != nil {
-		c.Logger().Error("Failed to set new password: ", err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "Failed to set new password")
+		return err
 	}
-
-	if _, err := h.db.NewUpdate().Model(user).Column("password").WherePK().Exec(c.Request().Context()); err != nil {
-		c.Logger().Error("Failed to update password: ", err)
-		return echo.NewHTTPError(http.StatusInternalServerError, "Failed to update password")
+	ctx := c.Request().Context()
+	if err := h.db.UpdatePassword(ctx, user); err != nil {
+		return err
 	}
-
+	// log out everywhere else
+	if err := h.db.DeleteUserSessions(ctx, user.ID, sessionToken(c)); err != nil {
+		return err
+	}
 	// TODO: flash message "Password changed successfully"
 	return HxRedirect(c, "/profile")
 }

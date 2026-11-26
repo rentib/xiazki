@@ -14,11 +14,10 @@ import (
 	"xiazki/internal/database"
 	"xiazki/internal/handler"
 
-	"github.com/gorilla/sessions"
 	"github.com/joho/godotenv"
-	"github.com/labstack/echo-contrib/session"
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
+	"golang.org/x/time/rate"
 )
 
 func main() {
@@ -34,8 +33,15 @@ func main() {
 	}
 	defer func() { _ = database.Close() }()
 
-	h := handler.NewHandler(database, os.Getenv("GOOGLE_BOOKS_API_KEY"))
+	prod := os.Getenv("APP_ENV") == "prod"
+	h := handler.NewHandler(database, handler.Config{
+		GoogleBooksAPIKey: os.Getenv("GOOGLE_BOOKS_API_KEY"),
+		SecureCookies:     prod,
+		OpenRegistration:  os.Getenv("REGISTRATION") == "open",
+	})
 	e := echo.New()
+	// Trust X-Forwarded-For only from loopback/private proxies.
+	e.IPExtractor = echo.ExtractIPFromXFFHeader()
 
 	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
 		LogStatus: true,
@@ -71,24 +77,24 @@ func main() {
 		TokenLookup:    "header:X-CSRF-Token",
 		CookiePath:     "/",
 		CookieHTTPOnly: true,
-		CookieSecure:   os.Getenv("APP_ENV") == "prod",
+		CookieSecure:   prod,
+		CookieSameSite: http.SameSiteStrictMode,
 	}))
-	sessionSecret := os.Getenv("SESSION_SECRET")
-	if sessionSecret == "" {
-		log.Fatal("SESSION_SECRET environment variable is required")
-	}
-	e.Use(session.Middleware(sessions.NewCookieStore([]byte(sessionSecret))))
+	e.Use(h.LoadUser)
 
 	e.Static("/static", "web/static")
 	e.File("/static/img/cover.jpeg", "assets/img/cover.jpeg")
 
+	// ~10 attempts per minute per IP, bursts of 10
+	authLimit := middleware.RateLimiter(middleware.NewRateLimiterMemoryStoreWithConfig(
+		middleware.RateLimiterMemoryStoreConfig{Rate: rate.Limit(10.0 / 60), Burst: 10, ExpiresIn: 10 * time.Minute},
+	))
 	e.GET("/login", h.GetLogin)
-	e.POST("/login", h.PostLogin)
+	e.POST("/login", h.PostLogin, authLimit)
 	e.GET("/register", h.GetRegister)
-	e.POST("/register", h.PostRegister)
+	e.POST("/register", h.PostRegister, authLimit)
 
-	protected := e.Group("")
-	protected.Use(h.RequireAuth)
+	protected := e.Group("", h.RequireAuth)
 	protected.GET("/", h.GetBooks)
 	protected.GET("/books", h.GetBooks)
 	protected.GET("/person/:id", h.GetPerson)
@@ -98,15 +104,14 @@ func main() {
 	protected.GET("/book/:id/edit", h.GetBookEdit)
 	protected.GET("/profile", h.GetProfile)
 
-	protectedHX := protected.Group("")
-	protectedHX.Use(h.RequireAuthHTMX)
+	protectedHX := protected.Group("", h.RequireHX)
 	protectedHX.POST("/logout", h.PostLogout)
 	protectedHX.POST("/user/change_password", h.PostUserChangePassword)
 	protectedHX.POST("/add_book", h.PostAddBook)
 	protectedHX.GET("/add_book/autofill", h.GetAddBookAutofill)
 	protected.GET("/add_book/autofill/sse", h.GetAddBookAutofillSSE)
 	protectedHX.POST("/add_book/autofill/select", h.PostAddBookAutofillSelect)
-	protectedHX.DELETE("/book/:id", h.DeleteBook)
+	protectedHX.DELETE("/book/:id", h.DeleteBook, h.RequireAdmin)
 	protectedHX.GET("/book/:id/stats", h.GetBookStats)
 	protectedHX.POST("/book/:id/rate", h.PostBookRate)
 	protectedHX.POST("/book/:id/review", h.PostBookReview)

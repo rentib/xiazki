@@ -11,10 +11,7 @@ import (
 )
 
 func (h *Handler) GetBooks(c echo.Context) error {
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	b, err := h.db.ListBooks(c.Request().Context(), user.ID, nil)
 	if err != nil {
 		c.Logger().Error("Failed to fetch books: ", err)
@@ -28,10 +25,7 @@ func (h *Handler) GetPerson(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid person ID")
 	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	p, b, err := h.db.GetPerson(c.Request().Context(), id, user.ID)
 	if err != nil {
 		c.Logger().Error("Failed to fetch person: ", err)

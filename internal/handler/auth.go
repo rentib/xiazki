@@ -3,102 +3,191 @@ package handler
 // NOTE: https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
-	"strings"
+	"sync"
+	"time"
 
+	"xiazki/internal/database"
 	"xiazki/internal/model"
 	"xiazki/web/template/auth"
 
-	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 )
+
+const (
+	sessionCookie = "session"
+	sessionTTL    = 14 * 24 * time.Hour
+	userKey       = "user"
+)
+
+// dummyUser is checked against when the username doesn't exist, so a failed
+// login takes the same time either way. It is disabled, so it never matches.
+var dummyUser = sync.OnceValue(func() *model.User {
+	u := &model.User{Disabled: true}
+	_ = u.SetPassword("not a real password")
+	return u
+})
+
+func (h *Handler) setSessionCookie(c echo.Context, token string, maxAge int) {
+	c.SetCookie(&http.Cookie{
+		Name:     sessionCookie,
+		Value:    token,
+		Path:     "/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   h.cfg.SecureCookies,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (h *Handler) startSession(c echo.Context, u *model.User) error {
+	token, err := h.db.CreateSession(c.Request().Context(), u.ID, sessionTTL)
+	if err != nil {
+		return err
+	}
+	h.setSessionCookie(c, token, int(sessionTTL.Seconds()))
+	return nil
+}
+
+func sessionToken(c echo.Context) string {
+	if ck, err := c.Cookie(sessionCookie); err == nil {
+		return ck.Value
+	}
+	return ""
+}
+
+// currentUser is the logged-in user, or nil. Routes behind RequireAuth may
+// assume it is non-nil.
+func currentUser(c echo.Context) *model.User {
+	u, _ := c.Get(userKey).(*model.User)
+	return u
+}
+
+func isHX(c echo.Context) bool { return c.Request().Header.Get("HX-Request") == "true" }
+
+// LoadUser resolves the session cookie to a user for every request.
+func (h *Handler) LoadUser(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if token := sessionToken(c); token != "" {
+			u, err := h.db.UserBySession(c.Request().Context(), token, sessionTTL)
+			switch {
+			case err == nil:
+				c.Set(userKey, u)
+			case errors.Is(err, sql.ErrNoRows):
+				h.setSessionCookie(c, "", -1)
+			default:
+				return err
+			}
+		}
+		return next(c)
+	}
+}
+
+func (h *Handler) RequireAuth(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if currentUser(c) != nil {
+			return next(c)
+		}
+		if isHX(c) {
+			c.Response().Header().Set("HX-Redirect", "/login")
+			return c.NoContent(http.StatusUnauthorized)
+		}
+		return c.Redirect(http.StatusSeeOther, "/login")
+	}
+}
+
+// RequireHX rejects requests not made by htmx (fragments/mutations).
+func (h *Handler) RequireHX(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if !isHX(c) {
+			return echo.NewHTTPError(http.StatusBadRequest, "htmx request required")
+		}
+		return next(c)
+	}
+}
+
+func (h *Handler) RequireAdmin(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		if u := currentUser(c); u == nil || !u.IsAdmin() {
+			return echo.NewHTTPError(http.StatusForbidden, "Admins only")
+		}
+		return next(c)
+	}
+}
+
+func (h *Handler) registrationOpen(c echo.Context) (bool, error) {
+	if h.cfg.OpenRegistration {
+		return true, nil
+	}
+	has, err := h.db.HasUsers(c.Request().Context())
+	return !has, err
+}
 
 type AuthForm struct {
 	Username string `form:"username"`
 	Password string `form:"password"`
 }
 
-func (h *Handler) GetRegister(c echo.Context) error {
-	return Render(c, auth.Show(auth.Data{Op: auth.Register}))
-}
-
 func (h *Handler) GetLogin(c echo.Context) error {
+	if currentUser(c) != nil {
+		return c.Redirect(http.StatusSeeOther, "/books")
+	}
 	return Render(c, auth.Show(auth.Data{Op: auth.Login}))
 }
 
-// TODO: password strength meter
+func (h *Handler) GetRegister(c echo.Context) error {
+	if currentUser(c) != nil {
+		return c.Redirect(http.StatusSeeOther, "/books")
+	}
+	data := auth.Data{Op: auth.Register, Errors: map[string]string{}}
+	if open, err := h.registrationOpen(c); err != nil {
+		return err
+	} else if !open {
+		data.Errors["username"] = "Registration is closed"
+	}
+	return Render(c, auth.Show(data))
+}
 
 func (h *Handler) PostRegister(c echo.Context) error {
 	var form AuthForm
 	if err := c.Bind(&form); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
 	}
-
 	data := auth.Data{
 		Op:     auth.Register,
-		Values: map[string]string{"username": form.Username, "password": form.Password},
+		Values: map[string]string{"username": form.Username},
 		Errors: map[string]string{},
 	}
-
-	if form.Username == "" {
-		data.Errors["username"] = "Username is required"
-	} else if len(form.Username) < 3 {
-		data.Errors["username"] = "Username must be at least 3 characters"
-	} else if len(form.Username) > 30 {
-		data.Errors["username"] = "Username must be at most 30 characters"
+	if msg := model.ValidateUsername(form.Username); msg != "" {
+		data.Errors["username"] = msg
 	}
-
-	// Check username uniqueness only if basic validation passes
-	if len(data.Errors) == 0 {
-		var existingUser model.User
-		err := h.db.NewSelect().Model(&existingUser).Where("username = ?", form.Username).Scan(c.Request().Context())
-		if err == nil {
-			data.Errors["username"] = "Username already taken"
-		}
+	if msg := model.ValidatePassword(form.Password); msg != "" {
+		data.Errors["password"] = msg
 	}
-
-	if form.Password == "" {
-		data.Errors["password"] = "Password is required"
-	} else if len(form.Password) < 8 {
-		data.Errors["password"] = "Password must be at least 8 characters"
-	} else if len(form.Password) > 128 {
-		data.Errors["password"] = "Password must be at most 128 characters"
+	if open, err := h.registrationOpen(c); err != nil {
+		return err
+	} else if !open {
+		data.Errors["username"] = "Registration is closed"
 	}
-
 	if len(data.Errors) > 0 {
 		return Render(c, auth.Form(data))
 	}
 
-	user := model.User{
-		ID:       uuid.New(),
-		Username: form.Username,
+	u := &model.User{Username: form.Username}
+	if err := u.SetPassword(form.Password); err != nil {
+		return err
 	}
-
-	userCount, err := h.db.NewSelect().Model((*model.User)(nil)).Count(c.Request().Context())
-	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "Failed to check users")
-	}
-
-	if userCount == 0 {
-		user.Role = model.RoleAdmin
-	} else {
-		user.Role = model.RoleUser
-	}
-
-	if err := user.SetPassword(form.Password); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "Failed to create user")
-	}
-
-	if _, err := h.db.NewInsert().Model(&user).Exec(c.Request().Context()); err != nil {
-		if strings.Contains(err.Error(), "duplicate") || strings.Contains(err.Error(), "unique") {
+	if err := h.db.CreateUser(c.Request().Context(), u); err != nil {
+		if errors.Is(err, database.ErrConflict) {
 			data.Errors["username"] = "Username already taken"
 			return Render(c, auth.Form(data))
 		}
-		return echo.NewHTTPError(http.StatusInternalServerError, "Failed to create user")
+		return err
 	}
-
-	if err := h.createSession(c, user.ID); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "Failed to create session")
+	if err := h.startSession(c, u); err != nil {
+		return err
 	}
 	return HxRedirect(c, "/books")
 }
@@ -108,43 +197,32 @@ func (h *Handler) PostLogin(c echo.Context) error {
 	if err := c.Bind(&form); err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
 	}
-
-	data := auth.Data{
-		Op:     auth.Login,
-		Values: map[string]string{"username": form.Username, "password": form.Password},
-		Errors: map[string]string{},
+	u, err := h.db.UserByName(c.Request().Context(), form.Username)
+	if errors.Is(err, sql.ErrNoRows) {
+		u = dummyUser()
+	} else if err != nil {
+		return err
 	}
-
-	if form.Username == "" {
-		data.Errors["username"] = "Username is required"
-		return Render(c, auth.Form(data))
+	// CheckPassword first so it always runs (constant-ish time).
+	if !u.CheckPassword(form.Password) || u.Disabled {
+		return Render(c, auth.Form(auth.Data{
+			Op:     auth.Login,
+			Values: map[string]string{"username": form.Username},
+			Errors: map[string]string{"password": "Invalid username or password"},
+		}))
 	}
-	if form.Password == "" {
-		data.Errors["password"] = "Password is required"
-		return Render(c, auth.Form(data))
-	}
-
-	var user model.User
-	err := h.db.NewSelect().Model(&user).Where("username = ?", form.Username).Scan(c.Request().Context())
-	if err != nil {
-		// Use generic error to avoid revealing whether user exists
-		data.Errors["password"] = "Invalid username or password"
-		return Render(c, auth.Form(data))
-	}
-
-	if !user.CheckPassword(form.Password) {
-		// Use generic error to avoid revealing whether user exists
-		data.Errors["password"] = "Invalid username or password"
-		return Render(c, auth.Form(data))
-	}
-
-	if err := h.createSession(c, user.ID); err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, "Failed to create session")
+	if err := h.startSession(c, u); err != nil {
+		return err
 	}
 	return HxRedirect(c, "/books")
 }
 
 func (h *Handler) PostLogout(c echo.Context) error {
-	_ = h.clearSession(c) // FIXME: handle error
+	if token := sessionToken(c); token != "" {
+		if err := h.db.DeleteSession(c.Request().Context(), token); err != nil {
+			return err
+		}
+	}
+	h.setSessionCookie(c, "", -1)
 	return HxRedirect(c, "/login")
 }

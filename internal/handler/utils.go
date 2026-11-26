@@ -17,16 +17,24 @@ type Fetcher interface {
 	GetISBN(string) (*model.Book, error)
 }
 
+type Config struct {
+	GoogleBooksAPIKey string
+	SecureCookies     bool // set Secure on cookies (HTTPS)
+	OpenRegistration  bool // anyone may register; otherwise only the first user
+}
+
 type Handler struct {
 	db      *database.DB
+	cfg     Config
 	fetcher []Fetcher
 }
 
-func NewHandler(db *database.DB, gbAPIKey string) *Handler {
+func NewHandler(db *database.DB, cfg Config) *Handler {
 	return &Handler{
-		db: db,
+		db:  db,
+		cfg: cfg,
 		fetcher: []Fetcher{
-			googlebooks.NewFetcher(gbAPIKey),
+			googlebooks.NewFetcher(cfg.GoogleBooksAPIKey),
 			openlibrary.NewFetcher(),
 		},
 	}

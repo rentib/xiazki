@@ -15,10 +15,7 @@ func (h *Handler) GetBook(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid book ID")
 	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	b, err := h.db.GetBook(c.Request().Context(), id, user.ID)
 	if err != nil {
 		c.Logger().Error("Failed to fetch book details: ", err)
@@ -31,13 +28,6 @@ func (h *Handler) DeleteBook(c echo.Context) error {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid book ID")
-	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
-	if !user.IsAdmin() {
-		return echo.NewHTTPError(http.StatusForbidden, "Only admins can delete books")
 	}
 	if _, err := h.db.NewDelete().Model((*model.Book)(nil)).Where("id = ?", id).Exec(c.Request().Context()); err != nil {
 		c.Logger().Error("Failed to delete book: ", err)
@@ -55,10 +45,7 @@ func (h *Handler) PostBookRate(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid book ID")
 	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	ctx := c.Request().Context()
 	if err := h.db.UpsertReview(ctx, &model.Review{UserID: user.ID, BookID: id, Rating: rating}, false); err != nil {
 		c.Logger().Error("Failed to submit rating: ", err)

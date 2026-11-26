@@ -33,10 +33,7 @@ func (h *Handler) PostBookAddEvent(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid book ID")
 	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	e := efv.ToEvent()
 	e.UserID, e.BookID = user.ID, id
 	// TODO(phase 6): show conflicts in the modal
@@ -55,10 +52,7 @@ func (h *Handler) DeleteEvent(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid event ID")
 	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	if err := h.db.DeleteEvent(c.Request().Context(), id, user.ID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return echo.NewHTTPError(http.StatusNotFound, "Event not found")

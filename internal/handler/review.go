@@ -16,10 +16,7 @@ func (h *Handler) GetBookOpinions(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid book ID")
 	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	ctx := c.Request().Context()
 	b, err := h.db.GetBook(ctx, bookID, user.ID)
 	if err != nil {
@@ -44,10 +41,7 @@ func (h *Handler) GetBookStats(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid book ID")
 	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	stats, err := h.db.ReviewStats(c.Request().Context(), id, user.ID)
 	if err != nil {
 		c.Logger().Error("Failed to fetch book stats: ", err)
@@ -66,10 +60,7 @@ func (h *Handler) PostBookReview(c echo.Context) error {
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid book ID")
 	}
-	user, err := h.currentUser(c)
-	if err != nil {
-		return err
-	}
+	user := currentUser(c)
 	r := &model.Review{UserID: user.ID, BookID: bookID, Rating: rating, Opinion: c.FormValue("opinion")}
 	if err := h.db.UpsertReview(c.Request().Context(), r, true); err != nil {
 		c.Logger().Error("Failed to submit review: ", err)

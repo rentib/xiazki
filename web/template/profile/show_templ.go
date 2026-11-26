@@ -30,12 +30,8 @@ func (cpfv ChangePasswordFormValues) Validate(user *model.User) map[string]strin
 		errors["current_password"] = "Current password is incorrect"
 	}
 
-	if cpfv.NewPassword == "" {
-		errors["new_password"] = "New password is required"
-	} else if len(cpfv.NewPassword) < 8 {
-		errors["new_password"] = "New password must be at least 8 characters"
-	} else if len(cpfv.NewPassword) > 128 {
-		errors["new_password"] = "New password must be at most 128 characters"
+	if msg := model.ValidatePassword(cpfv.NewPassword); msg != "" {
+		errors["new_password"] = msg
 	}
 
 	if cpfv.ConfirmPassword == "" {
@@ -89,7 +85,7 @@ func Show(data Data) templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templ.JoinStringErrs(data.User.Username)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/profile/show.templ`, Line: 54, Col: 52}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/profile/show.templ`, Line: 50, Col: 52}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var3))
 			if templ_7745c5c3_Err != nil {
@@ -102,7 +98,7 @@ func Show(data Data) templ.Component {
 			var templ_7745c5c3_Var4 string
 			templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(data.User.CreatedAt.Format("Jan 2006"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/profile/show.templ`, Line: 55, Col: 90}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/profile/show.templ`, Line: 51, Col: 90}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 			if templ_7745c5c3_Err != nil {
