@@ -40,6 +40,7 @@ func main() {
 		OpenRegistration:  os.Getenv("REGISTRATION") == "open",
 	})
 	e := echo.New()
+	e.HTTPErrorHandler = handler.ErrorHandler
 	// Trust X-Forwarded-For only from loopback/private proxies.
 	e.IPExtractor = echo.ExtractIPFromXFFHeader()
 
@@ -128,7 +129,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go func() {
-		if err := e.Start(":8080"); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		addr := os.Getenv("ADDR")
+		if addr == "" {
+			addr = ":8080"
+		}
+		if err := e.Start(addr); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
 	}()

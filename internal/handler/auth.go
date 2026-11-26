@@ -12,6 +12,7 @@ import (
 	"xiazki/internal/database"
 	"xiazki/internal/model"
 	"xiazki/web/template/auth"
+	"xiazki/web/template/profile"
 
 	"github.com/labstack/echo/v4"
 )
@@ -225,4 +226,33 @@ func (h *Handler) PostLogout(c echo.Context) error {
 	}
 	h.setSessionCookie(c, "", -1)
 	return HxRedirect(c, "/login")
+}
+
+func (h *Handler) GetProfile(c echo.Context) error {
+	return Render(c, profile.Show(profile.Data{User: currentUser(c)}))
+}
+
+func (h *Handler) PostUserChangePassword(c echo.Context) error {
+	user := currentUser(c)
+	var v profile.ChangePasswordFormValues
+	if err := c.Bind(&v); err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
+	}
+	if errs := v.Validate(user); len(errs) > 0 {
+		// don't echo passwords back into the form
+		return Render(c, profile.ChangePasswordForm(profile.Data{User: user, Errors: errs}))
+	}
+	if err := user.SetPassword(v.NewPassword); err != nil {
+		return err
+	}
+	ctx := c.Request().Context()
+	if err := h.db.UpdatePassword(ctx, user); err != nil {
+		return err
+	}
+	// log out everywhere else
+	if err := h.db.DeleteUserSessions(ctx, user.ID, sessionToken(c)); err != nil {
+		return err
+	}
+	// TODO(phase 6): flash message "Password changed successfully"
+	return HxRedirect(c, "/profile")
 }

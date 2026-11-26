@@ -1,0 +1,102 @@
+package handler
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"xiazki/internal/database"
+	"xiazki/internal/model"
+	"xiazki/internal/services/googlebooks"
+	"xiazki/internal/services/openlibrary"
+	"xiazki/web/template/layout"
+
+	"github.com/a-h/templ"
+	"github.com/labstack/echo/v4"
+)
+
+type Fetcher interface {
+	GetISBN(string) (*model.Book, error)
+}
+
+type Config struct {
+	GoogleBooksAPIKey string
+	SecureCookies     bool // set Secure on cookies (HTTPS)
+	OpenRegistration  bool // anyone may register; otherwise only the first user
+}
+
+type Handler struct {
+	db      *database.DB
+	cfg     Config
+	fetcher []Fetcher
+}
+
+func NewHandler(db *database.DB, cfg Config) *Handler {
+	return &Handler{
+		db:  db,
+		cfg: cfg,
+		fetcher: []Fetcher{
+			googlebooks.NewFetcher(cfg.GoogleBooksAPIKey),
+			openlibrary.NewFetcher(),
+		},
+	}
+}
+
+// Render renders a component with the CSRF token available to templates.
+func Render(c echo.Context, component templ.Component) error {
+	token, _ := c.Get("csrf").(string)
+	return component.Render(layout.WithCSRF(c.Request().Context(), token), c.Response())
+}
+
+// HxRedirect makes htmx navigate to path.
+func HxRedirect(c echo.Context, path string) error {
+	c.Response().Header().Set("HX-Redirect", path)
+	return c.NoContent(http.StatusOK)
+}
+
+// idParam parses a numeric path parameter, failing with 400.
+func idParam(c echo.Context, name string) (int64, error) {
+	id, err := strconv.ParseInt(c.Param(name), 10, 64)
+	if err != nil || id <= 0 {
+		return 0, echo.NewHTTPError(http.StatusBadRequest, "Invalid "+name)
+	}
+	return id, nil
+}
+
+// ErrorHandler maps errors to responses: sql.ErrNoRows is 404, echo.HTTPError
+// keeps its code and message, anything else is a logged 500 with no details.
+// htmx requests get the plain message; page loads get an error page.
+func ErrorHandler(err error, c echo.Context) {
+	if c.Response().Committed {
+		return
+	}
+	code, msg := http.StatusInternalServerError, "Something went wrong"
+	var he *echo.HTTPError
+	switch {
+	case errors.As(err, &he):
+		code = he.Code
+		if m, ok := he.Message.(string); ok {
+			msg = m
+		} else {
+			msg = http.StatusText(code)
+		}
+	case errors.Is(err, sql.ErrNoRows):
+		code, msg = http.StatusNotFound, "Not found"
+	}
+	if code >= 500 {
+		c.Logger().Error(err)
+	}
+
+	if c.Request().Method == http.MethodHead {
+		err = c.NoContent(code)
+	} else if isHX(c) {
+		err = c.String(code, msg)
+	} else {
+		c.Response().WriteHeader(code)
+		err = Render(c, layout.Error(code, msg))
+	}
+	if err != nil {
+		c.Logger().Error(err)
+	}
+}

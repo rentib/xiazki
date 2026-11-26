@@ -1,7 +1,17 @@
 package layout
 
-type Data struct {
-	Title string
+import "context"
+
+type csrfKey struct{}
+
+// WithCSRF stores the CSRF token for templates rendered with ctx.
+func WithCSRF(ctx context.Context, token string) context.Context {
+	return context.WithValue(ctx, csrfKey{}, token)
+}
+
+func csrf(ctx context.Context) string {
+	s, _ := ctx.Value(csrfKey{}).(string)
+	return s
 }
 
 templ Base(Title string) {
@@ -19,7 +29,7 @@ templ Base(Title string) {
 		<body
 			class="bg-background text-foreground min-h-screen"
 			hx-boost="true"
-			hx-headers={ "{\"X-CSRF-Token\":\"" + ctx.Value("X-CSRF-Token").(string) + "\"}" }
+			hx-headers={ templ.JSONString(map[string]string{"X-CSRF-Token": csrf(ctx)}) }
 		>
 			<nav class="bg-background1 text-foreground1 border-b shadow-sm">
 				<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
