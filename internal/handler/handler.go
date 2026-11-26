@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -16,7 +17,7 @@ import (
 	"xiazki/web/template/layout"
 
 	"github.com/a-h/templ"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 )
 
 // Fetcher looks a book up by (normalized, valid) ISBN. It returns
@@ -59,14 +60,14 @@ func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
 }
 
 // Render renders a component with the CSRF token available to templates.
-func Render(c echo.Context, component templ.Component) error {
+func Render(c *echo.Context, component templ.Component) error {
 	token, _ := c.Get("csrf").(string)
 	ctx := layout.WithUser(layout.WithCSRF(c.Request().Context(), token), currentUser(c))
 	return component.Render(ctx, c.Response())
 }
 
 // Toast shows a success message via the "toast" HX-Trigger event.
-func Toast(c echo.Context, msg string) {
+func Toast(c *echo.Context, msg string) {
 	c.Response().Header().Set("HX-Trigger", string(must(json.Marshal(map[string]string{"toast": msg}))))
 }
 
@@ -78,14 +79,14 @@ func must[T any](v T, err error) T {
 }
 
 // HxRedirect makes htmx navigate to path.
-func HxRedirect(c echo.Context, path string) error {
+func HxRedirect(c *echo.Context, path string) error {
 	c.Response().Header().Set("HX-Redirect", path)
 	return c.NoContent(http.StatusOK)
 }
 
 // WithID adapts a handler taking the numeric :id path parameter (400 if bad).
-func WithID(f func(echo.Context, int64) error) echo.HandlerFunc {
-	return func(c echo.Context) error {
+func WithID(f func(*echo.Context, int64) error) echo.HandlerFunc {
+	return func(c *echo.Context) error {
 		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 		if err != nil || id <= 0 {
 			return echo.NewHTTPError(http.StatusBadRequest, "Invalid id")
@@ -94,7 +95,7 @@ func WithID(f func(echo.Context, int64) error) echo.HandlerFunc {
 	}
 }
 
-func bind(c echo.Context, v any) error {
+func bind(c *echo.Context, v any) error {
 	if c.Bind(v) != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
 	}
@@ -104,25 +105,23 @@ func bind(c echo.Context, v any) error {
 // ErrorHandler maps errors to responses: sql.ErrNoRows is 404, echo.HTTPError
 // keeps its code and message, anything else is a logged 500 with no details.
 // htmx requests get the plain message; page loads get an error page.
-func ErrorHandler(err error, c echo.Context) {
-	if c.Response().Committed {
+func ErrorHandler(c *echo.Context, err error) {
+	if r, _ := echo.UnwrapResponse(c.Response()); r != nil && r.Committed {
 		return
 	}
 	code, msg := http.StatusInternalServerError, "Something went wrong"
 	var he *echo.HTTPError
 	switch {
 	case errors.As(err, &he):
-		code = he.Code
-		if m, ok := he.Message.(string); ok {
-			msg = m
-		} else {
-			msg = http.StatusText(code)
-		}
+		code, msg = he.Code, cmp.Or(he.Message, http.StatusText(he.Code))
 	case errors.Is(err, sql.ErrNoRows):
 		code, msg = http.StatusNotFound, "Not found"
+	case echo.StatusCode(err) != 0: // echo's sentinel errors (ErrNotFound, CSRF, rate limit, ...)
+		code = echo.StatusCode(err)
+		msg = http.StatusText(code)
 	}
 	if code >= 500 {
-		c.Logger().Error(err)
+		c.Logger().Error("request failed", "error", err)
 	}
 
 	if c.Request().Method == http.MethodHead {
@@ -134,6 +133,6 @@ func ErrorHandler(err error, c echo.Context) {
 		err = Render(c, layout.Error(code, msg))
 	}
 	if err != nil {
-		c.Logger().Error(err)
+		c.Logger().Error("error handler failed", "error", err)
 	}
 }

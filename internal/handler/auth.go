@@ -14,7 +14,7 @@ import (
 	"xiazki/web/template/auth"
 	"xiazki/web/template/profile"
 
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 )
 
 const (
@@ -31,7 +31,7 @@ var dummyUser = sync.OnceValue(func() *model.User {
 	return u
 })
 
-func (h *Handler) setSessionCookie(c echo.Context, token string, maxAge int) {
+func (h *Handler) setSessionCookie(c *echo.Context, token string, maxAge int) {
 	c.SetCookie(&http.Cookie{
 		Name:     sessionCookie,
 		Value:    token,
@@ -43,7 +43,7 @@ func (h *Handler) setSessionCookie(c echo.Context, token string, maxAge int) {
 	})
 }
 
-func (h *Handler) startSession(c echo.Context, u *model.User) error {
+func (h *Handler) startSession(c *echo.Context, u *model.User) error {
 	token, err := h.db.CreateSession(c.Request().Context(), u.ID, sessionTTL)
 	if err != nil {
 		return err
@@ -52,7 +52,7 @@ func (h *Handler) startSession(c echo.Context, u *model.User) error {
 	return nil
 }
 
-func sessionToken(c echo.Context) string {
+func sessionToken(c *echo.Context) string {
 	if ck, err := c.Cookie(sessionCookie); err == nil {
 		return ck.Value
 	}
@@ -61,16 +61,16 @@ func sessionToken(c echo.Context) string {
 
 // currentUser is the logged-in user, or nil. Routes behind RequireAuth may
 // assume it is non-nil.
-func currentUser(c echo.Context) *model.User {
+func currentUser(c *echo.Context) *model.User {
 	u, _ := c.Get(userKey).(*model.User)
 	return u
 }
 
-func isHX(c echo.Context) bool { return c.Request().Header.Get("HX-Request") == "true" }
+func isHX(c *echo.Context) bool { return c.Request().Header.Get("HX-Request") == "true" }
 
 // LoadUser resolves the session cookie to a user for every request.
 func (h *Handler) LoadUser(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		if token := sessionToken(c); token != "" {
 			u, err := h.db.UserBySession(c.Request().Context(), token, sessionTTL)
 			switch {
@@ -87,7 +87,7 @@ func (h *Handler) LoadUser(next echo.HandlerFunc) echo.HandlerFunc {
 }
 
 func (h *Handler) RequireAuth(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		if currentUser(c) != nil {
 			return next(c)
 		}
@@ -101,7 +101,7 @@ func (h *Handler) RequireAuth(next echo.HandlerFunc) echo.HandlerFunc {
 
 // RequireHX rejects requests not made by htmx (fragments/mutations).
 func (h *Handler) RequireHX(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		if !isHX(c) {
 			return echo.NewHTTPError(http.StatusBadRequest, "htmx request required")
 		}
@@ -110,7 +110,7 @@ func (h *Handler) RequireHX(next echo.HandlerFunc) echo.HandlerFunc {
 }
 
 func (h *Handler) RequireAdmin(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c echo.Context) error {
+	return func(c *echo.Context) error {
 		if u := currentUser(c); u == nil || !u.IsAdmin() {
 			return echo.NewHTTPError(http.StatusForbidden, "Admins only")
 		}
@@ -118,7 +118,7 @@ func (h *Handler) RequireAdmin(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 }
 
-func (h *Handler) registrationOpen(c echo.Context) (bool, error) {
+func (h *Handler) registrationOpen(c *echo.Context) (bool, error) {
 	if h.cfg.OpenRegistration {
 		return true, nil
 	}
@@ -131,14 +131,14 @@ type AuthForm struct {
 	Password string `form:"password"`
 }
 
-func (h *Handler) GetLogin(c echo.Context) error {
+func (h *Handler) GetLogin(c *echo.Context) error {
 	if currentUser(c) != nil {
 		return c.Redirect(http.StatusSeeOther, "/books")
 	}
 	return Render(c, auth.Show(auth.Data{Op: auth.Login}))
 }
 
-func (h *Handler) GetRegister(c echo.Context) error {
+func (h *Handler) GetRegister(c *echo.Context) error {
 	if currentUser(c) != nil {
 		return c.Redirect(http.StatusSeeOther, "/books")
 	}
@@ -153,7 +153,7 @@ func (h *Handler) GetRegister(c echo.Context) error {
 
 // createUser binds and validates a username/password form and creates the
 // user. Validation problems come back as form errors (u is then nil).
-func (h *Handler) createUser(c echo.Context) (u *model.User, form AuthForm, errs map[string]string, err error) {
+func (h *Handler) createUser(c *echo.Context) (u *model.User, form AuthForm, errs map[string]string, err error) {
 	if err = bind(c, &form); err != nil {
 		return
 	}
@@ -177,7 +177,7 @@ func (h *Handler) createUser(c echo.Context) (u *model.User, form AuthForm, errs
 	return
 }
 
-func (h *Handler) PostRegister(c echo.Context) error {
+func (h *Handler) PostRegister(c *echo.Context) error {
 	if open, err := h.registrationOpen(c); err != nil {
 		return err
 	} else if !open {
@@ -196,7 +196,7 @@ func (h *Handler) PostRegister(c echo.Context) error {
 	return HxRedirect(c, "/books")
 }
 
-func (h *Handler) PostLogin(c echo.Context) error {
+func (h *Handler) PostLogin(c *echo.Context) error {
 	var form AuthForm
 	if err := bind(c, &form); err != nil {
 		return err
@@ -221,7 +221,7 @@ func (h *Handler) PostLogin(c echo.Context) error {
 	return HxRedirect(c, "/books")
 }
 
-func (h *Handler) PostLogout(c echo.Context) error {
+func (h *Handler) PostLogout(c *echo.Context) error {
 	if token := sessionToken(c); token != "" {
 		if err := h.db.DeleteSession(c.Request().Context(), token); err != nil {
 			return err
@@ -231,11 +231,11 @@ func (h *Handler) PostLogout(c echo.Context) error {
 	return HxRedirect(c, "/login")
 }
 
-func (h *Handler) GetProfile(c echo.Context) error {
+func (h *Handler) GetProfile(c *echo.Context) error {
 	return Render(c, profile.Show(profile.Data{User: currentUser(c)}))
 }
 
-func (h *Handler) PostUserChangePassword(c echo.Context) error {
+func (h *Handler) PostUserChangePassword(c *echo.Context) error {
 	user := currentUser(c)
 	var v profile.ChangePasswordFormValues
 	if err := bind(c, &v); err != nil {
@@ -260,7 +260,7 @@ func (h *Handler) PostUserChangePassword(c echo.Context) error {
 	return Render(c, profile.ChangePasswordForm(profile.Data{User: user}))
 }
 
-func (h *Handler) PostUserTheme(c echo.Context) error {
+func (h *Handler) PostUserTheme(c *echo.Context) error {
 	user := currentUser(c)
 	palette, mode := c.FormValue("palette"), c.FormValue("mode")
 	if !model.ValidTheme(palette, mode) {

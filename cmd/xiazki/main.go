@@ -16,9 +16,8 @@ import (
 	"xiazki/internal/handler"
 
 	"github.com/joho/godotenv"
-	"github.com/labstack/echo/v4"
-	"github.com/labstack/echo/v4/middleware"
-	"golang.org/x/time/rate"
+	"github.com/labstack/echo/v5"
+	"github.com/labstack/echo/v5/middleware"
 )
 
 func env(key, def string) string { return cmp.Or(os.Getenv(key), def) }
@@ -53,7 +52,7 @@ func main() {
 
 	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
 		LogStatus: true,
-		LogValuesFunc: func(c echo.Context, v middleware.RequestLoggerValues) error {
+		LogValuesFunc: func(c *echo.Context, v middleware.RequestLoggerValues) error {
 			fmt.Printf("[%v %v: %v]\n", c.Request().Method, c.Request().RequestURI, v.Status)
 			return nil
 		},
@@ -62,7 +61,7 @@ func main() {
 		// Never let the browser cache anything in dev, so live reloads
 		// always pick up fresh CSS/JS and HTML.
 		e.Use(func(next echo.HandlerFunc) echo.HandlerFunc {
-			return func(c echo.Context) error {
+			return func(c *echo.Context) error {
 				c.Response().Header().Set("Cache-Control", "no-store")
 				return next(c)
 			}
@@ -90,7 +89,7 @@ func main() {
 
 	// ~10 attempts per minute per IP, bursts of 10
 	authLimit := middleware.RateLimiter(middleware.NewRateLimiterMemoryStoreWithConfig(
-		middleware.RateLimiterMemoryStoreConfig{Rate: rate.Limit(10.0 / 60), Burst: 10, ExpiresIn: 10 * time.Minute},
+		middleware.RateLimiterMemoryStoreConfig{Rate: 10.0 / 60, Burst: 10, ExpiresIn: 10 * time.Minute},
 	))
 	// Middleware is attached per route: empty-prefix groups in echo add
 	// catch-all routes that would turn unknown URLs into 400/403 instead of 404.
@@ -117,7 +116,7 @@ func main() {
 
 	// htmx fragments and mutations
 	e.GET("/add_book/autofill", h.GetAddBookAutofill, auth, hx)
-	upload := middleware.BodyLimit("12M") // cover images are capped at 10 MB
+	upload := middleware.BodyLimit(12 << 20) // cover images are capped at 10 MB
 	e.POST("/add_book", h.PostAddBook, auth, hx, upload)
 	e.PUT("/book/:id/edit", withID(h.PutBookEdit), auth, hx, upload)
 	e.DELETE("/book/:id", withID(h.DeleteBook), auth, hx, admin)
@@ -134,22 +133,21 @@ func main() {
 	e.POST("/admin/users", h.PostAdminUser, auth, hx, admin)
 	e.POST("/admin/users/:id/disabled", h.PostAdminUserDisabled, auth, hx, admin)
 
-	e.Server.ReadHeaderTimeout = 10 * time.Second
-	e.Server.ReadTimeout = 30 * time.Second
-	e.Server.IdleTimeout = 120 * time.Second
-	// No WriteTimeout: it would cut off the autofill SSE stream.
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go func() {
-		if err := e.Start(env("ADDR", ":8080")); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatal(err)
-		}
-	}()
-	<-ctx.Done()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := e.Shutdown(shutdownCtx); err != nil {
-		log.Print(err)
+	sc := echo.StartConfig{
+		Address:         env("ADDR", ":8080"),
+		GracefulTimeout: 10 * time.Second,
+		OnShutdownError: func(err error) { log.Print(err) },
+		BeforeServeFunc: func(s *http.Server) error {
+			s.ReadHeaderTimeout = 10 * time.Second
+			s.ReadTimeout = 30 * time.Second
+			s.IdleTimeout = 120 * time.Second
+			// No WriteTimeout: it would cut off the autofill SSE stream.
+			return nil
+		},
+	}
+	if err := sc.Start(ctx, e); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
 	}
 }

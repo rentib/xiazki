@@ -7,10 +7,10 @@ import (
 	"xiazki/web/template/admin"
 
 	"github.com/google/uuid"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 )
 
-func (h *Handler) renderUsers(c echo.Context, full bool, data admin.Data) error {
+func (h *Handler) renderUsers(c *echo.Context, full bool, data admin.Data) error {
 	users, err := h.db.ListUsers(c.Request().Context())
 	if err != nil {
 		return err
@@ -22,9 +22,9 @@ func (h *Handler) renderUsers(c echo.Context, full bool, data admin.Data) error 
 	return Render(c, admin.Users(data))
 }
 
-func (h *Handler) GetAdmin(c echo.Context) error { return h.renderUsers(c, true, admin.Data{}) }
+func (h *Handler) GetAdmin(c *echo.Context) error { return h.renderUsers(c, true, admin.Data{}) }
 
-func (h *Handler) PostAdminUser(c echo.Context) error {
+func (h *Handler) PostAdminUser(c *echo.Context) error {
 	u, form, errs, err := h.createUser(c)
 	if err != nil {
 		return err
@@ -37,7 +37,7 @@ func (h *Handler) PostAdminUser(c echo.Context) error {
 	return h.renderUsers(c, false, data)
 }
 
-func (h *Handler) PostAdminUserDisabled(c echo.Context) error {
+func (h *Handler) PostAdminUserDisabled(c *echo.Context) error {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid id")

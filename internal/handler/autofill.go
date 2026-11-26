@@ -18,10 +18,10 @@ import (
 	"xiazki/web/template/autofill"
 
 	"github.com/a-h/templ"
-	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v5"
 )
 
-func (h *Handler) GetAddBookAutofill(c echo.Context) error {
+func (h *Handler) GetAddBookAutofill(c *echo.Context) error {
 	// TODO: autofill from title/author
 
 	// TODO: better error handling
@@ -46,7 +46,7 @@ func (h *Handler) GetAddBookAutofill(c echo.Context) error {
 
 // GetAddBookAutofillSSE queries all fetchers concurrently and streams each
 // match as an SSE "message"; a final "close" event replaces the spinner.
-func (h *Handler) GetAddBookAutofillSSE(c echo.Context) error {
+func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 	isbn, err := utils.StringToISBN(c.QueryParam("isbn"))
 	if err != nil {
 		return echo.NewHTTPError(http.StatusBadRequest, "Invalid ISBN")
@@ -58,7 +58,9 @@ func (h *Handler) GetAddBookAutofillSSE(c echo.Context) error {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.WriteHeader(http.StatusOK)
-	w.Flush()
+	if err := http.NewResponseController(w).Flush(); err != nil {
+		return err
+	}
 
 	isbn10, isbn13 := utils.ISBNPair(isbn)
 	matches := make(chan *model.Book)
@@ -95,7 +97,7 @@ func (h *Handler) GetAddBookAutofillSSE(c echo.Context) error {
 
 // sseEvent writes a rendered component as one SSE event; every line of the
 // HTML needs its own "data:" prefix.
-func sseEvent(ctx context.Context, w *echo.Response, event string, comp templ.Component) error {
+func sseEvent(ctx context.Context, w http.ResponseWriter, event string, comp templ.Component) error {
 	var buf bytes.Buffer
 	if err := comp.Render(ctx, &buf); err != nil {
 		return err
@@ -109,6 +111,5 @@ func sseEvent(ctx context.Context, w *echo.Response, event string, comp templ.Co
 	if _, err := io.WriteString(w, out.String()); err != nil {
 		return err
 	}
-	w.Flush()
-	return nil
+	return http.NewResponseController(w).Flush()
 }
