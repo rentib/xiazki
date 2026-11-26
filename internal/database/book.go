@@ -13,10 +13,17 @@ import (
 	"github.com/uptrace/bun"
 )
 
+// mine narrows a relation to the given user's rows.
+func mine(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQuery {
+	return func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.Where("user_id = ?", userID)
+	}
+}
+
 // eventOrder sorts a book's events: reading < dropped < finished, then by date.
 func eventOrder(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQuery {
 	return func(q *bun.SelectQuery) *bun.SelectQuery {
-		return q.Where("user_id = ?", userID).
+		return q.Apply(mine(userID)).
 			OrderExpr("CASE type WHEN ? THEN 3 WHEN ? THEN 2 WHEN ? THEN 1 ELSE 0 END, date",
 				model.EventFinished, model.EventDropped, model.EventReading)
 	}
@@ -33,6 +40,7 @@ func (db *DB) ListBooks(ctx context.Context, userID uuid.UUID, filter func(*bun.
 	q := db.NewSelect().Model(&books).
 		Relation("Credits", creditOrder).Relation("Credits.Person").
 		Relation("Events", eventOrder(userID)).
+		Relation("ToRead", mine(userID)).
 		Order("book.created_at DESC", "book.id DESC")
 	if filter != nil {
 		q = q.Apply(filter)
@@ -58,7 +66,7 @@ func getBook(ctx context.Context, idb bun.IDB, id int64, userID uuid.UUID) (*mod
 		Relation("Credits", creditOrder).Relation("Credits.Person").
 		Relation("Tags")
 	if userID != uuid.Nil {
-		q = q.Relation("Events", eventOrder(userID))
+		q = q.Relation("Events", eventOrder(userID)).Relation("ToRead", mine(userID))
 	}
 	if err := q.Scan(ctx); err != nil {
 		return nil, err

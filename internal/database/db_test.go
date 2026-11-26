@@ -177,3 +177,59 @@ func TestUsersAndSessions(t *testing.T) {
 		t.Fatalf("bogus token: %v", err)
 	}
 }
+
+func newUser(t *testing.T, db *DB, name string) uuid.UUID {
+	t.Helper()
+	u := &model.User{ID: uuid.New(), Username: name, Password: "x", Role: model.RoleUser}
+	if _, err := db.NewInsert().Model(u).Exec(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return u.ID
+}
+
+func TestToRead(t *testing.T) {
+	db, uid := newDB(t)
+	other := newUser(t, db, "other")
+	ctx := context.Background()
+	b := &model.Book{Title: "A"}
+	must(t, db.InsertBook(ctx, b))
+
+	must(t, db.SetToRead(ctx, uid, b.ID, true))
+	must(t, db.SetToRead(ctx, uid, b.ID, true)) // idempotent
+	got, err := db.GetBook(ctx, b.ID, uid)
+	must(t, err)
+	if !got.IsToRead() {
+		t.Fatal("book not on shelf")
+	}
+	if got, err := db.GetBook(ctx, b.ID, other); err != nil || got.IsToRead() {
+		t.Fatalf("shelf leaked to other user: %v", err)
+	}
+	if books, err := db.ListBooks(ctx, uid, nil); err != nil || len(books) != 1 || !books[0].IsToRead() {
+		t.Fatalf("ListBooks: %v", err)
+	}
+
+	must(t, db.SetToRead(ctx, uid, b.ID, false))
+	must(t, db.SetToRead(ctx, uid, b.ID, false)) // idempotent
+	if got, _ := db.GetBook(ctx, b.ID, uid); got.IsToRead() {
+		t.Fatal("book still on shelf")
+	}
+
+	// starting the book takes it off the shelf, only for that user
+	must(t, db.SetToRead(ctx, uid, b.ID, true))
+	must(t, db.SetToRead(ctx, other, b.ID, true))
+	must(t, db.InsertEvent(ctx, &model.Event{UserID: uid, BookID: b.ID, Type: model.EventReading, Date: time.Now()}))
+	if got, _ := db.GetBook(ctx, b.ID, uid); got.IsToRead() {
+		t.Fatal("reading event did not clear the shelf")
+	}
+	if got, _ := db.GetBook(ctx, b.ID, other); !got.IsToRead() {
+		t.Fatal("reading event cleared another user's shelf")
+	}
+
+	_, err = db.NewDelete().Model((*model.Book)(nil)).Where("id = ?", b.ID).Exec(ctx)
+	must(t, err)
+	var n int
+	must(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM to_read").Scan(&n))
+	if n != 0 {
+		t.Fatalf("%d to_read rows left after book delete", n)
+	}
+}

@@ -64,6 +64,7 @@ var ErrEventConflict = errors.New("event conflicts with existing events")
 // InsertEvent adds a reading/finished/dropped event. A user has at most one
 // start (reading) and one end (finished/dropped) event per book, and the end
 // may not precede the start; a new event replaces the old one of its kind.
+// Starting a book takes it off the user's to-read shelf.
 func (db *DB) InsertEvent(ctx context.Context, e *model.Event) error {
 	if !e.Type.Valid() {
 		return errors.New("unknown event type")
@@ -94,9 +95,30 @@ func (db *DB) InsertEvent(ctx context.Context, e *model.Event) error {
 		if err != nil {
 			return err
 		}
+		if e.Type == model.EventReading {
+			_, err = tx.NewDelete().Model((*model.ToRead)(nil)).
+				Where("user_id = ? AND book_id = ?", e.UserID, e.BookID).
+				Exec(ctx)
+			if err != nil {
+				return err
+			}
+		}
 		_, err = tx.NewInsert().Model(e).Exec(ctx)
 		return err
 	})
+}
+
+// SetToRead puts the book on (or takes it off) the user's to-read shelf.
+// Both directions are idempotent.
+func (db *DB) SetToRead(ctx context.Context, userID uuid.UUID, bookID int64, on bool) error {
+	if !on {
+		_, err := db.NewDelete().Model((*model.ToRead)(nil)).
+			Where("user_id = ? AND book_id = ?", userID, bookID).Exec(ctx)
+		return err
+	}
+	_, err := db.NewInsert().Model(&model.ToRead{UserID: userID, BookID: bookID}).
+		On("CONFLICT DO NOTHING").Exec(ctx)
+	return err
 }
 
 // DeleteEvent deletes the user's event; sql.ErrNoRows if it isn't theirs.

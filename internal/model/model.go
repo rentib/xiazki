@@ -13,7 +13,7 @@ import (
 
 // SchemaVersion must be bumped whenever any model below changes. A database
 // with a different version is refused at startup (there are no migrations).
-const SchemaVersion = 3
+const SchemaVersion = 4
 
 // Models lists every table, in creation order (referenced tables first).
 var Models = []any{
@@ -27,6 +27,7 @@ var Models = []any{
 	(*BookTag)(nil),
 	(*Review)(nil),
 	(*Event)(nil),
+	(*ToRead)(nil),
 	(*Quote)(nil),
 }
 
@@ -117,6 +118,7 @@ type Book struct {
 	Credits []*Credit `bun:"rel:has-many,join:id=book_id"`
 	Tags    []*Tag    `bun:"m2m:book_tags,join:Book=Tag"`
 	Events  []*Event  `bun:"rel:has-many,join:id=book_id"`
+	ToRead  []*ToRead `bun:"rel:has-many,join:id=book_id"`
 
 	// Filled from Credits by SplitCredits; turned into Credits by JoinCredits.
 	Authors     []*Person `bun:"-"`
@@ -150,6 +152,12 @@ func (b *Book) JoinCredits() {
 			b.Credits = append(b.Credits, &Credit{BookID: b.ID, Role: role, Position: i, Person: p})
 		}
 	}
+}
+
+// IsToRead reports whether the (loaded) user has the book on their to-read
+// shelf.
+func (b *Book) IsToRead() bool {
+	return len(b.ToRead) > 0
 }
 
 // CoverSrc is the URL to display the book's cover.
@@ -287,6 +295,25 @@ type Event struct {
 	User   *User     `bun:"rel:belongs-to,join:user_id=id,on_delete:CASCADE"`
 	Book   *Book     `bun:"rel:belongs-to,join:book_id=id,on_delete:CASCADE"`
 	Timestamps
+}
+
+// ToRead puts a book on a user's to-read shelf.
+type ToRead struct {
+	bun.BaseModel `bun:"table:to_read"`
+
+	UserID    uuid.UUID `bun:"user_id,pk,type:uuid"`
+	BookID    int64     `bun:"book_id,pk"`
+	CreatedAt time.Time `bun:"created_at,nullzero,notnull,default:current_timestamp"`
+	User      *User     `bun:"rel:belongs-to,join:user_id=id,on_delete:CASCADE"`
+	Book      *Book     `bun:"rel:belongs-to,join:book_id=id,on_delete:CASCADE"`
+}
+
+// ForeignKeys: see Credit.ForeignKeys.
+func (*ToRead) ForeignKeys() []string {
+	return []string{
+		`("user_id") REFERENCES "users" ("id") ON DELETE CASCADE`,
+		`("book_id") REFERENCES "books" ("id") ON DELETE CASCADE`,
+	}
 }
 
 type Quote struct {

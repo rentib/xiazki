@@ -293,6 +293,30 @@ func (h *Handler) PostBookAddEvent(c echo.Context) error {
 	return HxRedirect(c, bookURL(id))
 }
 
+func (h *Handler) PostBookToRead(c echo.Context) error   { return h.setToRead(c, true) }
+func (h *Handler) DeleteBookToRead(c echo.Context) error { return h.setToRead(c, false) }
+
+// setToRead toggles the book on the user's to-read shelf and re-renders the
+// shelf button.
+func (h *Handler) setToRead(c echo.Context, on bool) error {
+	id, err := idParam(c, "id")
+	if err != nil {
+		return err
+	}
+	ctx, user := c.Request().Context(), currentUser(c)
+	if _, err := h.db.GetBook(ctx, id, user.ID); err != nil {
+		return err
+	}
+	if err := h.db.SetToRead(ctx, user.ID, id, on); err != nil {
+		return err
+	}
+	b, err := h.db.GetBook(ctx, id, user.ID)
+	if err != nil {
+		return err
+	}
+	return Render(c, book.ToReadButton(book.Data{Book: *b}))
+}
+
 func (h *Handler) DeleteEvent(c echo.Context) error {
 	id, err := idParam(c, "id")
 	if err != nil {

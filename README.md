@@ -21,10 +21,10 @@ features, but at least it deals with the aforementioned problems :-).
 - [x] book reviews
 - [x] dark mode and color schemes
 - [x] docker
+- [x] marking books as *to read*
 - [ ] quotes
 - [ ] bulk import
 - [ ] i18n, l10n (translations basically)
-- [ ] marking books as *to read*
 - [ ] advanced search features
 - [ ] OAuth/LDAP
 - [ ] documentation

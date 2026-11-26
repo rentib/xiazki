@@ -62,6 +62,8 @@ templ BookCard(book *model.Book) {
 						}
 					}}
 					<div class={ colors + " whitespace-nowrap rounded-full border px-3 py-1 text-sm font-medium capitalize" }>{ event.Type }</div>
+				} else if book.IsToRead() {
+					<div class="border-yellow-light text-card bg-yellow whitespace-nowrap rounded-full border px-3 py-1 text-sm font-medium">to read</div>
 				}
 			</div>
 		</div>

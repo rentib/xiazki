@@ -137,6 +137,8 @@ func main() {
 	e.GET("/book/:id/add_event", h.GetBookAddEvent, auth, hx)
 	e.POST("/book/:id/add_event", h.PostBookAddEvent, auth, hx)
 	e.DELETE("/event/:id", h.DeleteEvent, auth, hx)
+	e.POST("/book/:id/to_read", h.PostBookToRead, auth, hx)
+	e.DELETE("/book/:id/to_read", h.DeleteBookToRead, auth, hx)
 	e.POST("/user/change_password", h.PostUserChangePassword, auth, hx)
 	e.POST("/user/theme", h.PostUserTheme, auth, hx)
 	e.POST("/person/:id/merge", h.PostPersonMerge, auth, hx, admin)
