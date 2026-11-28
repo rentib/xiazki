@@ -15,6 +15,7 @@ import (
 	"xiazki/internal/model"
 	"xiazki/internal/services/httpjson"
 	"xiazki/internal/services/marc"
+	"xiazki/internal/utils"
 )
 
 type key struct {
@@ -138,6 +139,16 @@ func (f *Fetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, error)
 	return b, nil
 }
 
+type searchEdition struct {
+	Title       string   `json:"title"`
+	Subtitle    string   `json:"subtitle"`
+	ISBN        []string `json:"isbn"` // ISBN-10s and ISBN-13s mixed
+	Publisher   []string `json:"publisher"`
+	PublishDate []string `json:"publish_date"`
+	Language    []string `json:"language"`
+	CoverI      int64    `json:"cover_i"`
+}
+
 type searchResponse struct {
 	Docs []struct {
 		Title      string   `json:"title"`
@@ -145,16 +156,26 @@ type searchResponse struct {
 		AuthorName []string `json:"author_name"`
 		CoverI     int64    `json:"cover_i"`
 		Subject    []string `json:"subject"`
+		Editions   struct {
+			Docs []searchEdition `json:"docs"`
+		} `json:"editions"`
 	} `json:"docs"`
 }
 
-// Search returns up to limit works matching title and/or author. Results are
-// works, not editions, so edition details (ISBN, publisher, date, pages) are
-// left empty rather than guessed from an arbitrary edition.
+// searchFields asks for each work's best-matching edition too; the edition
+// sub-docs come back empty unless "key" and bare "editions" are requested.
+const searchFields = "key,title,subtitle,author_name,cover_i,subject," +
+	"editions,editions.key,editions.title,editions.subtitle,editions.isbn," +
+	"editions.publisher,editions.publish_date,editions.language,editions.cover_i"
+
+// Search returns up to limit works matching title and/or author, each
+// described by its best-matching edition (ISBN, publisher, date, language,
+// cover) when Open Library has one; authors and tags come from the work.
+// Page counts are not available from search.
 func (f *Fetcher) Search(ctx context.Context, title, author string, limit int) ([]*model.Book, error) {
 	q := url.Values{
 		"limit":  {strconv.Itoa(limit)},
-		"fields": {"title,subtitle,author_name,cover_i,subject"},
+		"fields": {searchFields},
 	}
 	if title != "" {
 		q.Set("title", title)
@@ -177,9 +198,36 @@ func (f *Fetcher) Search(ctx context.Context, title, author string, limit int) (
 		if d.Subtitle != "" {
 			b.Title += ": " + d.Subtitle
 		}
+		if len(d.Editions.Docs) > 0 {
+			applyEdition(b, d.Editions.Docs[0], d.CoverI)
+		}
 		books[i] = b
 	}
 	return books, nil
+}
+
+// applyEdition fills b's edition fields from a search edition.
+func applyEdition(b *model.Book, e searchEdition, workCover int64) {
+	if e.Title != "" {
+		b.Title = e.Title
+		if e.Subtitle != "" {
+			b.Title += ": " + e.Subtitle
+		}
+	}
+	for _, isbn := range e.ISBN {
+		switch {
+		case b.ISBN10 == "" && utils.IsValidISBN10(isbn):
+			b.ISBN10 = isbn
+		case b.ISBN13 == "" && utils.IsValidISBN13(isbn):
+			b.ISBN13 = isbn
+		}
+	}
+	b.Publisher = httpjson.First(e.Publisher)
+	b.PublishDate = model.NormalizeDate(httpjson.First(e.PublishDate))
+	if l := httpjson.First(e.Language); l != "" {
+		b.Language = marc.Language(l)
+	}
+	b.CoverURL = cover([]int64{e.CoverI}, []int64{workCover})
 }
 
 // cover uses the first real cover ID (Open Library uses -1 for "none").

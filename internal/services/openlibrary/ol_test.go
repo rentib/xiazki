@@ -20,7 +20,10 @@ var fixtures = map[string]string{
 		"authors": [{"author": {"key": "/authors/A1"}}, {"author": {"key": "/authors/BROKEN"}}]}`,
 	"/authors/A1.json": `{"name": "Frank Herbert"}`,
 	"/search.json": `{"docs": [{"title": "Dune", "subtitle": "Deluxe", "author_name": ["Frank Herbert"],
-		"cover_i": 7, "subject": ["Science fiction", "nyt:x"]}, {"title": "Dune Messiah"}]}`,
+		"cover_i": 7, "subject": ["Science fiction", "nyt:x"],
+		"editions": {"docs": [{"key": "/books/OL1M", "title": "Dune", "isbn": ["9780441013593", "0441013597"],
+			"publisher": ["Ace"], "publish_date": ["Aug 2, 2005"], "language": ["eng"], "cover_i": 8}]}},
+		{"title": "Dune Messiah", "editions": {"docs": []}}]}`,
 }
 
 func serve(t *testing.T) *Fetcher {
@@ -72,16 +75,23 @@ func TestSearch(t *testing.T) {
 	}
 	b := bs[0]
 	checks := map[string][2]string{
-		"title":   {b.Title, "Dune: Deluxe"},
-		"authors": {model.Names(b.Authors), "Frank Herbert"},
-		"cover":   {b.CoverURL, "https://covers.openlibrary.org/b/id/7-L.jpg"},
-		"tags":    {model.Names(b.Tags), "Science fiction"},
-		"isbn":    {b.ISBN13, ""},
+		"title":     {b.Title, "Dune"}, // the edition's, not the work's
+		"authors":   {model.Names(b.Authors), "Frank Herbert"},
+		"cover":     {b.CoverURL, "https://covers.openlibrary.org/b/id/8-L.jpg"},
+		"tags":      {model.Names(b.Tags), "Science fiction"},
+		"isbn13":    {b.ISBN13, "9780441013593"},
+		"isbn10":    {b.ISBN10, "0441013597"},
+		"publisher": {b.Publisher, "Ace"},
+		"date":      {b.PublishDate, "2005-08-02"},
+		"language":  {b.Language, "en"},
 	}
 	for name, c := range checks {
 		if c[0] != c[1] {
 			t.Errorf("%s = %q, want %q", name, c[0], c[1])
 		}
+	}
+	if bs[1].ISBN13 != "" || bs[1].Title != "Dune Messiah" {
+		t.Errorf("work without edition: %+v", bs[1])
 	}
 	if bs[1].CoverURL != "" {
 		t.Errorf("missing cover_i gave %q", bs[1].CoverURL)
