@@ -26,8 +26,9 @@ import (
 
 func bookURL(id int64) string { return "/book/" + strconv.FormatInt(id, 10) }
 
-// GetBooks lists books, filtered by ?q= and ?status=. The search form swaps
-// just the list (#book-list); everything else gets the full page.
+// GetBooks lists books, filtered by ?q= (free text and tag: terms, see
+// query.Parse) and ?status=. The search form swaps just the list
+// (#book-list); everything else gets the full page.
 func (h *Handler) GetBooks(c *echo.Context) error {
 	f := database.BookFilter{Query: c.QueryParam("q"), Status: c.QueryParam("status")}
 	user := currentUser(c)

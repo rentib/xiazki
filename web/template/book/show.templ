@@ -3,9 +3,11 @@ package book
 import (
 	"cmp"
 	"fmt"
+	"net/url"
 	"strconv"
 
 	"xiazki/internal/model"
+	"xiazki/internal/query"
 	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
@@ -69,7 +71,9 @@ templ Show(data Data) {
 					@c.Heading("Tags")
 					<div class="flex flex-wrap gap-2">
 						for _, t := range b.Tags {
-							@c.Pill(t.Name)
+							<a href={ templ.SafeURL("/books?q=" + url.QueryEscape(query.TagTerm(t.Name))) } class="hover:opacity-80">
+								@c.Pill(t.Name)
+							</a>
 						}
 					</div>
 				</div>

@@ -231,16 +231,16 @@ func TestBookFilter(t *testing.T) {
 	db, uid := newDB(t)
 	other := newUser(t, db, "other")
 	ctx := context.Background()
-	add := func(title, authors, isbn13 string) int64 {
-		b := &model.Book{Title: title, Authors: model.PeopleFromNames(authors), ISBN13: isbn13}
+	add := func(title, authors, isbn13, tags string) int64 {
+		b := &model.Book{Title: title, Authors: model.PeopleFromNames(authors), ISBN13: isbn13, Tags: model.TagsFromNames(tags)}
 		must(t, db.InsertBook(ctx, b))
 		return b.ID
 	}
-	dune := add("Dune", "Frank Herbert", "9780441013593")
-	pct := add("100% Pure", "Jane Doe", "")
-	add("100 Years", "Gabriel García Márquez", "")
-	reading := add("Reading One", "Jane Doe", "")
-	dropped := add("Dropped One", "Someone", "")
+	dune := add("Dune", "Frank Herbert", "9780441013593", "sci-fi, Classic")
+	pct := add("100% Pure", "Jane Doe", "", "")
+	add("100 Years", "Gabriel García Márquez", "", "Classic, magic realism")
+	reading := add("Reading One", "Jane Doe", "", "sci-fi")
+	dropped := add("Dropped One", "Someone", "", "")
 
 	day := func(d int) time.Time { return time.Date(2024, 1, d, 0, 0, 0, 0, time.UTC) }
 	ev := func(u uuid.UUID, id int64, typ model.EventType, d int) {
@@ -282,6 +282,15 @@ func TestBookFilter(t *testing.T) {
 		{BookFilter{Status: "unread"}, []string{"100 Years", "100% Pure"}},
 		{BookFilter{Query: "jane", Status: "reading"}, []string{"Reading One"}},
 		{BookFilter{Status: "bogus"}, []string{"100 Years", "100% Pure", "Dropped One", "Dune", "Reading One"}},
+		{BookFilter{Query: "tag:sci-fi"}, []string{"Dune", "Reading One"}},
+		{BookFilter{Query: "TAG:classic"}, []string{"100 Years", "Dune"}}, // case-insensitive
+		{BookFilter{Query: "tag:classic tag:sci-fi"}, []string{"Dune"}},  // all must match
+		{BookFilter{Query: "tag:classic", Status: "finished"}, []string{"Dune"}},
+		{BookFilter{Query: "jane tag:sci-fi"}, []string{"Reading One"}},
+		{BookFilter{Query: `tag:"magic realism"`}, []string{"100 Years"}},
+		{BookFilter{Query: "tag:sci"}, nil}, // whole names only
+		{BookFilter{Query: "tag:nope"}, nil},
+		{BookFilter{Query: "tag:"}, []string{"100 Years", "100% Pure", "Dropped One", "Dune", "Reading One"}},
 	} {
 		if got := titles(tc.f, uid); !slices.Equal(got, tc.want) {
 			t.Errorf("%+v: got %q, want %q", tc.f, got, tc.want)

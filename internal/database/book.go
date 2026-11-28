@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"xiazki/internal/model"
+	"xiazki/internal/query"
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
@@ -33,8 +34,10 @@ func creditOrder(q *bun.SelectQuery) *bun.SelectQuery {
 	return q.Order("credit.position")
 }
 
-// BookFilter narrows ListBooks. Query matches title, series, ISBN or a
-// credited person's name; Status is one of BookStatuses (else ignored).
+// BookFilter narrows ListBooks. Query is parsed by query.Parse: its free text
+// matches title, series, ISBN or a credited person's name, and each tag:name
+// term keeps only books carrying that tag (case-insensitive, all must match).
+// Status is one of BookStatuses (else ignored).
 type BookFilter struct {
 	Query  string
 	Status string
@@ -49,15 +52,20 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 // Apply returns a ListBooks filter for the given user's view.
 func (f BookFilter) Apply(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQuery {
 	return func(q *bun.SelectQuery) *bun.SelectQuery {
-		if query := strings.TrimSpace(f.Query); query != "" {
-			like := "%" + likeEscaper.Replace(query) + "%"
+		text, tags := query.Parse(f.Query)
+		if text != "" {
+			like := "%" + likeEscaper.Replace(text) + "%"
 			q = q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 				return q.Where(`book.title LIKE ? ESCAPE '\'`, like).
 					WhereOr(`book.series_name LIKE ? ESCAPE '\'`, like).
-					WhereOr("book.isbn10 = ? OR book.isbn13 = ?", query, query).
+					WhereOr("book.isbn10 = ? OR book.isbn13 = ?", text, text).
 					WhereOr(`EXISTS (SELECT 1 FROM book_people AS bp JOIN people AS p ON p.id = bp.person_id
 						WHERE bp.book_id = book.id AND p.name LIKE ? ESCAPE '\')`, like)
 			})
+		}
+		for _, tag := range tags {
+			q = q.Where(`EXISTS (SELECT 1 FROM book_tags AS bt JOIN tags AS t ON t.id = bt.tag_id
+				WHERE bt.book_id = book.id AND t.name = ? COLLATE NOCASE)`, tag)
 		}
 		ev := func(not bool, types ...model.EventType) (string, []any) {
 			cond := "EXISTS (SELECT 1 FROM events AS e WHERE e.book_id = book.id AND e.user_id = ? AND e.type IN (?))"

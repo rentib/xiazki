@@ -32,7 +32,10 @@ features, but at least it deals with the aforementioned problems :-).
     has every key. Language is a per-user setting (`auto`/`en`/`pl`, `auto`
     follows the browser's `Accept-Language`). Typed Go accessors generated
     from `en.yaml` may come later for compile-time key checks.
-- [ ] advanced search features
+- [x] searching by tag (`tag:fiction`, `tag:"science fiction"`)
+- [ ] tag suggestions while typing a `tag:` term in the search box
+  - plan: a short, scrollable list of matching tags (with book counts) under
+    the search box, picked with the mouse or Up/Down + Enter
 - [ ] OAuth/LDAP
 - [ ] documentation
 
