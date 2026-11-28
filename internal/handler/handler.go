@@ -57,10 +57,11 @@ func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
 		db:     db,
 		cfg:    cfg,
 		covers: store,
-		// Autofill lists matches grouped by source in this order.
+		// Trust order: autofill merges answers for the same edition taking
+		// each field from the earliest source that has it.
 		fetcher: []Fetcher{
-			googlebooks.NewFetcher(cfg.GoogleBooksAPIKey),
 			bibliotekanarodowa.NewFetcher(),
+			googlebooks.NewFetcher(cfg.GoogleBooksAPIKey),
 			openlibrary.NewFetcher(),
 		},
 	}

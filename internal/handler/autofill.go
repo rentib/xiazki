@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -57,11 +58,7 @@ func (h *Handler) GetAddBookAutofill(c *echo.Context) error {
 	if !ok {
 		return Render(c, autofill.AutofillModal(autofill.Data{Values: v, Errors: errs}))
 	}
-	sources := make([]string, len(h.fetcher))
-	for i, f := range h.fetcher {
-		sources[i] = f.Name()
-	}
-	return Render(c, autofill.MatchListModal(autofill.Data{Values: v, Sources: sources}))
+	return Render(c, autofill.MatchListModal(autofill.Data{Values: v}))
 }
 
 type match struct {
@@ -69,10 +66,17 @@ type match struct {
 	book   *model.Book
 }
 
+// edition is one match card: the answers for one edition, most trusted first.
+type edition struct {
+	id      string
+	answers []match
+}
+
 // GetAddBookAutofillSSE queries all fetchers concurrently (by ISBN, or the
-// Searchers by title/author) and streams each match as a "source-<i>" event,
-// so matches group by source in a fixed order; a final "close" event replaces
-// the spinner.
+// Searchers by title/author) and streams each match as a "match" event.
+// Answers for the same edition (ISBN-13) merge into one card: the first one
+// appends it, later ones re-send it merged with hx-swap-oob to replace it in
+// place. A final "close" event replaces the spinner.
 func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 	v, _, ok := parseAutofill(c.QueryParams())
 	if !ok {
@@ -115,16 +119,39 @@ func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 	}
 	go func() { wg.Wait(); close(matches) }()
 
+	editions := map[string]*edition{}
 	n := 0
 	for m := range matches {
-		event := "source-" + strconv.Itoa(m.source)
-		if err := sseEvent(ctx, w, event, autofill.MatchItem(m.book, h.fetcher[m.source].Name())); err != nil {
+		key := editionKey(m.book)
+		e, seen := editions[key]
+		if !seen {
+			n++
+			e = &edition{id: "match-" + strconv.Itoa(n)}
+			if key != "" {
+				editions[key] = e
+			}
+		}
+		i, _ := slices.BinarySearchFunc(e.answers, m.source, func(a match, s int) int { return cmp.Compare(a.source, s) })
+		e.answers = slices.Insert(e.answers, i, m)
+		if err := sseEvent(ctx, w, "match", h.matchItem(e, seen)); err != nil {
 			return nil // client went away; deferred cancel stops the fetchers
 		}
-		n++
 	}
 	_ = sseEvent(ctx, w, "close", autofill.Done(n))
 	return nil
+}
+
+// matchItem renders an edition's merged card; oob replaces the sent one.
+func (h *Handler) matchItem(e *edition, oob bool) templ.Component {
+	books := make([]*model.Book, len(e.answers))
+	var sources []string
+	for i, a := range e.answers {
+		books[i] = a.book
+		if name := h.fetcher[a.source].Name(); !slices.Contains(sources, name) {
+			sources = append(sources, name)
+		}
+	}
+	return autofill.MatchItem(mergeBooks(books), sources, e.id, oob)
 }
 
 // lookupFunc returns how f answers the request, or nil when it can't (a

@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"xiazki/internal/model"
 	"xiazki/web/template/add_book"
@@ -34,9 +35,8 @@ func (v AutofillFormValues) Query() string {
 }
 
 type Data struct {
-	Values  AutofillFormValues
-	Errors  map[string]string
-	Sources []string // source names, in display order
+	Values AutofillFormValues
+	Errors map[string]string
 }
 
 // fields lists a match's non-empty form values (app.js copies them into the book form).
@@ -74,9 +74,7 @@ templ MatchListModal(data Data) {
 				</div>
 			</div>
 			<div class="max-h-128 space-y-4 overflow-y-auto">
-				for i := range data.Sources {
-					<div class="space-y-4" sse-swap={ "source-" + strconv.Itoa(i) } hx-swap="beforeend"></div>
-				}
+				<div class="space-y-4" sse-swap="match" hx-swap="beforeend"></div>
 			</div>
 		</div>
 	}
@@ -88,8 +86,15 @@ templ kv(k, v string) {
 	}
 }
 
-templ MatchItem(m *model.Book, source string) {
-	<form class="hover:border-blue-light bg-background-soft border-gray group flex gap-6 rounded-xl border p-6 transition-all duration-200 hover:shadow-md" data-autofill hx-boost="false">
+// MatchItem is one edition's card, merged from the named sources; oob marks a
+// re-send that replaces the card with the same id.
+templ MatchItem(m *model.Book, sources []string, id string, oob bool) {
+	<form
+		id={ id }
+		if oob {
+			hx-swap-oob="outerHTML"
+		}
+		class="hover:border-blue-light bg-background-soft border-gray group flex gap-6 rounded-xl border p-6 transition-all duration-200 hover:shadow-md" data-autofill hx-boost="false">
 		for k, v := range fields(m) {
 			<input type="hidden" name={ k } value={ v }/>
 		}
@@ -101,7 +106,7 @@ templ MatchItem(m *model.Book, source string) {
 		<div class="min-w-0 flex-1 space-y-2">
 			<div class="flex items-start justify-between gap-2">
 				<h3 class="group-hover:text-blue line-clamp-2 text-xl font-bold transition-colors">{ m.Title }</h3>
-				<span class="text-foreground2 shrink-0 text-xs">{ source }</span>
+				<span class="text-foreground2 shrink-0 text-xs">{ strings.Join(sources, " · ") }</span>
 			</div>
 			if m.SeriesName != "" {
 				<span class="bg-blue rounded px-2 py-1 text-sm">{ m.SeriesName } #{ strconv.FormatInt(m.SeriesNumber, 10) }</span>
