@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"errors"
+	"fmt"
 	"time"
 
 	"xiazki/internal/model"
@@ -18,21 +20,58 @@ func hashToken(token string) []byte {
 	return h[:]
 }
 
-// CreateUser inserts a user; the first user ever becomes admin. Returns
-// ErrConflict if the username is taken.
+// CreateUser inserts a user; without a role set, the first user ever becomes
+// admin and later ones plain users. Returns ErrConflict if the username is
+// taken.
 func (db *DB) CreateUser(ctx context.Context, u *model.User) error {
 	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
-		n, err := tx.NewSelect().Model((*model.User)(nil)).Count(ctx)
-		if err != nil {
-			return err
-		}
-		u.ID, u.Role = uuid.New(), model.RoleUser
+		return createUser(ctx, tx, u)
+	})
+}
+
+func createUser(ctx context.Context, tx bun.Tx, u *model.User) error {
+	n, err := tx.NewSelect().Model((*model.User)(nil)).Count(ctx)
+	if err != nil {
+		return err
+	}
+	u.ID = uuid.New()
+	if u.Role == "" {
+		u.Role = model.RoleUser
 		if n == 0 {
 			u.Role = model.RoleAdmin
 		}
-		_, err = tx.NewInsert().Model(u).Exec(ctx)
-		return conflict(err)
+	}
+	_, err = tx.NewInsert().Model(u).Exec(ctx)
+	return conflict(err)
+}
+
+// UserForOIDC returns the user linked to an SSO subject, with its role set to
+// role. Failing that, it links the unlinked user with the given username, or
+// creates a new one (without a password). ErrConflict if the username belongs
+// to a user linked to a different subject.
+func (db *DB) UserForOIDC(ctx context.Context, subject, username string, role model.Role) (*model.User, error) {
+	u := new(model.User)
+	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		err := tx.NewSelect().Model(u).Where("oidc_subject = ?", subject).Scan(ctx)
+		if errors.Is(err, sql.ErrNoRows) {
+			err = tx.NewSelect().Model(u).Where("username = ?", username).Scan(ctx)
+			switch {
+			case errors.Is(err, sql.ErrNoRows):
+				*u = model.User{Username: username, OIDCSubject: subject, Role: role}
+				return createUser(ctx, tx, u)
+			case err != nil:
+				return err
+			case u.OIDCSubject != "":
+				return fmt.Errorf("%w: %q is linked to another SSO identity", ErrConflict, username)
+			}
+		} else if err != nil {
+			return err
+		}
+		u.OIDCSubject, u.Role, u.UpdatedAt = subject, role, time.Now()
+		_, err = tx.NewUpdate().Model(u).Column("oidc_subject", "role", "updated_at").WherePK().Exec(ctx)
+		return err
 	})
+	return u, err
 }
 
 func (db *DB) HasUsers(ctx context.Context) (bool, error) {

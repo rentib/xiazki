@@ -13,6 +13,7 @@ features, but at least it deals with the aforementioned problems :-).
 
 ## Features:
 - [x] password authentication
+- [x] SSO via OpenID Connect ([Authelia](https://www.authelia.com/), ...)
 - [x] listing books
 - [x] adding books
 - [x] editing books
@@ -36,7 +37,6 @@ features, but at least it deals with the aforementioned problems :-).
 - [ ] tag suggestions while typing a `tag:` term in the search box
   - plan: a short, scrollable list of matching tags (with book counts) under
     the search box, picked with the mouse or Up/Down + Enter
-- [ ] OAuth/LDAP
 - [ ] documentation
 
 The unfulfilled fields in the TODO list are sorted by priority, although it
@@ -80,6 +80,41 @@ is via environment variables (`REGISTRATION=open`, `GOOGLE_BOOKS_API_KEY`,
 `ADDR`, `DB_PATH`, `COVERS_DIR`). `APP_ENV=prod` (the default in the image)
 marks cookies as `Secure`, so put it behind an HTTPS reverse proxy; to try it
 over plain HTTP, run with `APP_ENV=dev`.
+
+## SSO (Authelia)
+Sign-in through any OpenID Connect provider is enabled by setting:
+
+```sh
+OIDC_ISSUER=https://auth.example.com
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
+OIDC_REDIRECT_URL=https://<your-instance>/auth/oidc/callback
+OIDC_ADMIN_GROUP=admin # optional, default admin
+OIDC_USER_GROUP=user   # optional, default user
+```
+
+SSO then replaces passwords: the login page only offers *Sign in with SSO*,
+and password login, registration, changing passwords and creating users from
+the admin page are gone (unset `OIDC_ISSUER` to get them back). The provider's
+`groups` claim decides access on every login: members of `OIDC_ADMIN_GROUP`
+are admins, members of `OIDC_USER_GROUP` regular users, anyone else is turned
+away. On first SSO login the user is linked to the local account with the
+same username, or a new account is created. Authelia client config:
+
+```yaml
+identity_providers:
+  oidc:
+    clients:
+      - client_id: xiazki
+        client_name: xiazki
+        client_secret: '$pbkdf2-sha512$...' # digest of OIDC_CLIENT_SECRET
+        redirect_uris: ['https://books.example.com/auth/oidc/callback']
+        scopes: [openid, profile, groups]
+        authorization_policy: two_factor
+        require_pkce: true
+        pkce_challenge_method: S256
+        token_endpoint_auth_method: client_secret_basic
+```
 
 ## Developing
 - go 1.26

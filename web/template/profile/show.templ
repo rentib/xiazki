@@ -38,6 +38,7 @@ type Data struct {
 	User   *model.User
 	Values ChangePasswordFormValues
 	Errors map[string]string
+	SSO    bool // passwords are disabled
 }
 
 templ Show(data Data) {
@@ -51,7 +52,9 @@ templ Show(data Data) {
 				@c.Dropdown("palette", "Palette", model.Palettes, data.User.Palette)
 				@c.Dropdown("mode", "Mode", model.Modes, data.User.Mode)
 			</form>
-			@ChangePasswordForm(data)
+			if !data.SSO && data.User.Password != "" {
+				@ChangePasswordForm(data)
+			}
 		</div>
 	}
 }

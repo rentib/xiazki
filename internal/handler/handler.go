@@ -12,6 +12,7 @@ import (
 	"xiazki/internal/covers"
 	"xiazki/internal/database"
 	"xiazki/internal/model"
+	"xiazki/internal/oidc"
 	"xiazki/internal/services/bibliotekanarodowa"
 	"xiazki/internal/services/googlebooks"
 	"xiazki/internal/services/openlibrary"
@@ -39,6 +40,11 @@ type Config struct {
 	GoogleBooksAPIKey string
 	SecureCookies     bool // set Secure on cookies (HTTPS)
 	OpenRegistration  bool // anyone may register; otherwise only the first user
+	// SSO login; nil when not configured. When set, it replaces passwords
+	// and the provider's groups decide who may sign in, and as what.
+	OIDC           *oidc.Client
+	OIDCAdminGroup string
+	OIDCUserGroup  string
 }
 
 type Handler struct {

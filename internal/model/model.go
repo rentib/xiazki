@@ -13,7 +13,7 @@ import (
 
 // SchemaVersion must be bumped whenever any model below changes. A database
 // with a different version is refused at startup (there are no migrations).
-const SchemaVersion = 6
+const SchemaVersion = 7
 
 // Models lists every table, in creation order (referenced tables first).
 var Models = []any{
@@ -48,11 +48,13 @@ type User struct {
 
 	ID       uuid.UUID `bun:"id,pk,type:uuid"`
 	Username string    `bun:"username,notnull,unique"`
-	Password string    `bun:"password,notnull"`
-	Role     Role      `bun:"role,notnull,default:'user'"`
-	Disabled bool      `bun:"disabled,notnull,default:false"`
-	Palette  string    `bun:"palette,notnull,default:'default'"`
-	Mode     string    `bun:"mode,notnull,default:'auto'"`
+	Password string    `bun:"password,notnull"` // empty for SSO-only users
+	// OIDCSubject links the user to an SSO identity ("sub" claim).
+	OIDCSubject string `bun:"oidc_subject,nullzero,unique"`
+	Role        Role   `bun:"role,notnull,default:'user'"`
+	Disabled    bool   `bun:"disabled,notnull,default:false"`
+	Palette     string `bun:"palette,notnull,default:'default'"`
+	Mode        string `bun:"mode,notnull,default:'auto'"`
 	Timestamps
 }
 

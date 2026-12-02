@@ -135,7 +135,7 @@ func (h *Handler) GetLogin(c *echo.Context) error {
 	if currentUser(c) != nil {
 		return c.Redirect(http.StatusSeeOther, "/books")
 	}
-	return Render(c, auth.Show(auth.Data{Op: auth.Login}))
+	return Render(c, auth.Show(auth.Data{Op: auth.Login, OIDC: h.cfg.OIDC != nil}))
 }
 
 func (h *Handler) GetRegister(c *echo.Context) error {
@@ -232,7 +232,7 @@ func (h *Handler) PostLogout(c *echo.Context) error {
 }
 
 func (h *Handler) GetProfile(c *echo.Context) error {
-	return Render(c, profile.Show(profile.Data{User: currentUser(c)}))
+	return Render(c, profile.Show(profile.Data{User: currentUser(c), SSO: h.cfg.OIDC != nil}))
 }
 
 func (h *Handler) PostUserChangePassword(c *echo.Context) error {

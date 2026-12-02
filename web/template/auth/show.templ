@@ -18,6 +18,8 @@ type Data struct {
 	Op     Operation
 	Errors map[string]string
 	Values map[string]string
+	OIDC   bool   // SSO login instead of passwords
+	Error  string // shown above the form
 }
 
 templ Show(data Data) {
@@ -31,12 +33,19 @@ templ Show(data Data) {
 		<div class="flex min-h-full items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
 			<div class="w-full max-w-md space-y-8">
 				<h2 class="mt-6 text-center text-3xl font-extrabold">{ msg[data.Op] }</h2>
-				@Form(data)
-				<div class="text-center">
-					<a href={ href[data.Op] } class="text-blue hover:text-blue-light">
-						{ note[data.Op] }
-					</a>
-				</div>
+				if data.Error != "" {
+					<p class="text-red text-center">{ data.Error }</p>
+				}
+				if data.OIDC {
+					<a href="/auth/oidc/login" hx-boost="false" class={ c.Btn("blue") + " block w-full text-center" }>Sign in with SSO</a>
+				} else {
+					@Form(data)
+					<div class="text-center">
+						<a href={ href[data.Op] } class="text-blue hover:text-blue-light">
+							{ note[data.Op] }
+						</a>
+					</div>
+				}
 			</div>
 		</div>
 	}

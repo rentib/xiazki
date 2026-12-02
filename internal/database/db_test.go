@@ -284,7 +284,7 @@ func TestBookFilter(t *testing.T) {
 		{BookFilter{Status: "bogus"}, []string{"100 Years", "100% Pure", "Dropped One", "Dune", "Reading One"}},
 		{BookFilter{Query: "tag:sci-fi"}, []string{"Dune", "Reading One"}},
 		{BookFilter{Query: "TAG:classic"}, []string{"100 Years", "Dune"}}, // case-insensitive
-		{BookFilter{Query: "tag:classic tag:sci-fi"}, []string{"Dune"}},  // all must match
+		{BookFilter{Query: "tag:classic tag:sci-fi"}, []string{"Dune"}},   // all must match
 		{BookFilter{Query: "tag:classic", Status: "finished"}, []string{"Dune"}},
 		{BookFilter{Query: "jane tag:sci-fi"}, []string{"Reading One"}},
 		{BookFilter{Query: `tag:"magic realism"`}, []string{"100 Years"}},
@@ -298,5 +298,52 @@ func TestBookFilter(t *testing.T) {
 	}
 	if got := titles(BookFilter{Status: "finished"}, other); !slices.Equal(got, []string{"100% Pure"}) {
 		t.Errorf("other user finished: got %q", got)
+	}
+}
+
+func TestUserForOIDC(t *testing.T) {
+	db, err := InitDB(filepath.Join(t.TempDir(), "oidc.db"))
+	must(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	ctx := context.Background()
+
+	// the SSO role wins over "first user is admin"; no password
+	a, err := db.UserForOIDC(ctx, "sub-a", "alice", model.RoleUser)
+	must(t, err)
+	if a.Role != model.RoleUser || a.Password != "" || a.OIDCSubject != "sub-a" {
+		t.Fatalf("created user = %+v", a)
+	}
+	// same subject finds the same user, even if the username changed
+	// upstream, and takes the current role
+	again, err := db.UserForOIDC(ctx, "sub-a", "alice2", model.RoleAdmin)
+	must(t, err)
+	if again.ID != a.ID || again.Role != model.RoleAdmin {
+		t.Fatalf("got %+v, want %v as admin", again, a.ID)
+	}
+	stored, err := db.UserByName(ctx, "alice")
+	must(t, err)
+	if stored.Role != model.RoleAdmin {
+		t.Fatalf("stored role = %v, want admin", stored.Role)
+	}
+	// and loses it again
+	demoted, err := db.UserForOIDC(ctx, "sub-a", "alice", model.RoleUser)
+	must(t, err)
+	if demoted.Role != model.RoleUser {
+		t.Fatalf("role = %v, want user", demoted.Role)
+	}
+
+	// an existing password user with the same name gets linked
+	b := &model.User{Username: "bob"}
+	must(t, b.SetPassword("password123"))
+	must(t, db.CreateUser(ctx, b))
+	linked, err := db.UserForOIDC(ctx, "sub-b", "bob", model.RoleAdmin)
+	must(t, err)
+	if linked.ID != b.ID || linked.OIDCSubject != "sub-b" || linked.Role != model.RoleAdmin {
+		t.Fatalf("linked user = %+v", linked)
+	}
+
+	// a name already linked to another subject is refused
+	if _, err := db.UserForOIDC(ctx, "sub-other", "bob", model.RoleUser); !errors.Is(err, ErrConflict) {
+		t.Fatalf("err = %v, want ErrConflict", err)
 	}
 }

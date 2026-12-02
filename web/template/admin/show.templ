@@ -11,6 +11,7 @@ type Data struct {
 	Me     *model.User
 	Values map[string]string
 	Errors map[string]string
+	SSO    bool // users come from SSO; no creating them here
 }
 
 templ Show(data Data) {
@@ -22,7 +23,8 @@ templ Show(data Data) {
 	}
 }
 
-// Users is the user table plus the create form; actions re-render it.
+// Users is the user table plus (without SSO) the create form; actions
+// re-render it.
 templ Users(data Data) {
 	<div id="admin-users" class="space-y-6">
 		<div class={ c.Card + " overflow-x-auto p-0!" }>
@@ -66,16 +68,18 @@ templ Users(data Data) {
 				</tbody>
 			</table>
 		</div>
-		<form
-			class={ c.Card + " space-y-4" }
-			hx-post="/admin/users"
-			hx-target="#admin-users"
-			hx-swap="outerHTML"
-		>
-			<h2 class="text-lg font-semibold">Create user</h2>
-			@c.Input("username", "Username", "", "text", data.Errors, data.Values["username"])
-			@c.Input("password", "Password", "", "password", data.Errors, "")
-			<button type="submit" class={ c.Btn("blue") + " w-full" }>Create</button>
-		</form>
+		if !data.SSO {
+			<form
+				class={ c.Card + " space-y-4" }
+				hx-post="/admin/users"
+				hx-target="#admin-users"
+				hx-swap="outerHTML"
+			>
+				<h2 class="text-lg font-semibold">Create user</h2>
+				@c.Input("username", "Username", "", "text", data.Errors, data.Values["username"])
+				@c.Input("password", "Password", "", "password", data.Errors, "")
+				<button type="submit" class={ c.Btn("blue") + " w-full" }>Create</button>
+			</form>
+		}
 	</div>
 }

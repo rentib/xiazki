@@ -14,6 +14,7 @@ import (
 
 	"xiazki/internal/database"
 	"xiazki/internal/handler"
+	"xiazki/internal/oidc"
 
 	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v5"
@@ -36,11 +37,24 @@ func main() {
 	}
 	defer func() { _ = database.Close() }()
 
+	var sso *oidc.Client
+	if issuer := os.Getenv("OIDC_ISSUER"); issuer != "" {
+		sso = oidc.New(oidc.Config{
+			Issuer:       issuer,
+			ClientID:     os.Getenv("OIDC_CLIENT_ID"),
+			ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
+			RedirectURL:  os.Getenv("OIDC_REDIRECT_URL"),
+		})
+	}
+
 	h, err := handler.NewHandler(database, handler.Config{
 		CoversDir:         env("COVERS_DIR", "covers"),
 		GoogleBooksAPIKey: os.Getenv("GOOGLE_BOOKS_API_KEY"),
 		SecureCookies:     prod,
 		OpenRegistration:  os.Getenv("REGISTRATION") == "open",
+		OIDC:              sso,
+		OIDCAdminGroup:    env("OIDC_ADMIN_GROUP", "admin"),
+		OIDCUserGroup:     env("OIDC_USER_GROUP", "user"),
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -96,10 +110,18 @@ func main() {
 	auth, hx, admin, withID := h.RequireAuth, h.RequireHX, h.RequireAdmin, handler.WithID
 
 	e.GET("/login", h.GetLogin)
-	e.POST("/login", h.PostLogin, authLimit)
-	e.GET("/register", h.GetRegister)
-	e.POST("/register", h.PostRegister, authLimit)
 	e.POST("/logout", h.PostLogout, auth, hx)
+	// SSO replaces passwords entirely.
+	if sso != nil {
+		e.GET("/auth/oidc/login", h.GetOIDCLogin, authLimit)
+		e.GET("/auth/oidc/callback", h.GetOIDCCallback, authLimit)
+	} else {
+		e.POST("/login", h.PostLogin, authLimit)
+		e.GET("/register", h.GetRegister)
+		e.POST("/register", h.PostRegister, authLimit)
+		e.POST("/user/change_password", h.PostUserChangePassword, auth, hx)
+		e.POST("/admin/users", h.PostAdminUser, auth, hx, admin)
+	}
 
 	// full pages
 	e.GET("/", h.GetBooks, auth)
@@ -128,9 +150,7 @@ func main() {
 	e.DELETE("/event/:id", withID(h.DeleteEvent), auth, hx)
 	e.POST("/book/:id/to_read", withID(h.PostBookToRead), auth, hx)
 	e.DELETE("/book/:id/to_read", withID(h.DeleteBookToRead), auth, hx)
-	e.POST("/user/change_password", h.PostUserChangePassword, auth, hx)
 	e.POST("/user/theme", h.PostUserTheme, auth, hx)
-	e.POST("/admin/users", h.PostAdminUser, auth, hx, admin)
 	e.POST("/admin/users/:id/disabled", h.PostAdminUserDisabled, auth, hx, admin)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
