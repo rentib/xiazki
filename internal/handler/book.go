@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -158,7 +158,7 @@ func (h *Handler) sweepCovers(ctx context.Context) {
 		err = h.covers.Sweep(used)
 	}
 	if err != nil {
-		log.Printf("sweep covers: %v", err)
+		slog.Error("sweep covers", "error", err)
 	}
 }
 

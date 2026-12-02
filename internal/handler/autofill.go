@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -104,7 +104,7 @@ func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 			books, err := lookup(ctx)
 			if err != nil {
 				if !errors.Is(err, httpjson.ErrNotFound) && ctx.Err() == nil {
-					log.Printf("autofill %s: %v", f.Name(), err)
+					slog.Warn("autofill lookup failed", "source", f.Name(), "error", err)
 				}
 				return
 			}

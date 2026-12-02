@@ -66,6 +66,14 @@ func currentUser(c *echo.Context) *model.User {
 	return u
 }
 
+// Username is the logged-in user's name, or "" (for request logs).
+func Username(c *echo.Context) string {
+	if u := currentUser(c); u != nil {
+		return u.Username
+	}
+	return ""
+}
+
 func isHX(c *echo.Context) bool { return c.Request().Header.Get("HX-Request") == "true" }
 
 // LoadUser resolves the session cookie to a user for every request.

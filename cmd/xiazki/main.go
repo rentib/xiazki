@@ -4,8 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -25,15 +24,23 @@ func env(key, def string) string { return cmp.Or(os.Getenv(key), def) }
 
 func main() {
 	prod := os.Getenv("APP_ENV") == "prod"
+	var dotenvErr error
 	if !prod {
-		if err := godotenv.Load(); err != nil {
-			log.Printf("Warning: .env file not found: %v", err)
-		}
+		dotenvErr = godotenv.Load()
+	}
+	logger, err := newLogger(prod)
+	if err != nil {
+		fatal("invalid LOG_LEVEL", err)
+	}
+	slog.SetDefault(logger)
+	if dotenvErr != nil {
+		slog.Warn(".env not loaded", "error", dotenvErr)
 	}
 
-	database, err := database.InitDB(env("DB_PATH", "xiazki.db"))
+	dbPath, coversDir := env("DB_PATH", "xiazki.db"), env("COVERS_DIR", "covers")
+	database, err := database.InitDB(dbPath)
 	if err != nil {
-		log.Fatal(err)
+		fatal("open database", err)
 	}
 	defer func() { _ = database.Close() }()
 
@@ -48,7 +55,7 @@ func main() {
 	}
 
 	h, err := handler.NewHandler(database, handler.Config{
-		CoversDir:         env("COVERS_DIR", "covers"),
+		CoversDir:         coversDir,
 		GoogleBooksAPIKey: os.Getenv("GOOGLE_BOOKS_API_KEY"),
 		SecureCookies:     prod,
 		OpenRegistration:  os.Getenv("REGISTRATION") == "open",
@@ -57,20 +64,29 @@ func main() {
 		OIDCUserGroup:     env("OIDC_USER_GROUP", "user"),
 	})
 	if err != nil {
-		log.Fatal(err)
+		fatal("init handler", err)
 	}
+
+	authMode := "password"
+	if sso != nil {
+		authMode = "oidc"
+	}
+	slog.Info("config",
+		"env", env("APP_ENV", "dev"),
+		"db", dbPath,
+		"covers", coversDir,
+		"auth", authMode,
+		"registration", env("REGISTRATION", "closed"),
+		"google_books", os.Getenv("GOOGLE_BOOKS_API_KEY") != "",
+	)
+
 	e := echo.New()
+	e.Logger = logger
 	e.HTTPErrorHandler = handler.ErrorHandler
 	// Trust X-Forwarded-For only from loopback/private proxies.
 	e.IPExtractor = echo.ExtractIPFromXFFHeader()
 
-	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
-		LogStatus: true,
-		LogValuesFunc: func(c *echo.Context, v middleware.RequestLoggerValues) error {
-			fmt.Printf("[%v %v: %v]\n", c.Request().Method, c.Request().RequestURI, v.Status)
-			return nil
-		},
-	}))
+	e.Use(requestLogger())
 	if !prod {
 		// Never let the browser cache anything in dev, so live reloads
 		// always pick up fresh CSS/JS and HTML.
@@ -157,8 +173,9 @@ func main() {
 	defer stop()
 	sc := echo.StartConfig{
 		Address:         env("ADDR", ":8080"),
+		HideBanner:      true,
 		GracefulTimeout: 10 * time.Second,
-		OnShutdownError: func(err error) { log.Print(err) },
+		OnShutdownError: func(err error) { slog.Error("shutdown", "error", err) },
 		BeforeServeFunc: func(s *http.Server) error {
 			s.ReadHeaderTimeout = 10 * time.Second
 			s.ReadTimeout = 30 * time.Second
@@ -168,6 +185,6 @@ func main() {
 		},
 	}
 	if err := sc.Start(ctx, e); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
+		fatal("server", err)
 	}
 }

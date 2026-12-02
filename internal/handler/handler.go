@@ -136,10 +136,6 @@ func ErrorHandler(c *echo.Context, err error) {
 		code = echo.StatusCode(err)
 		msg = http.StatusText(code)
 	}
-	if code >= 500 {
-		c.Logger().Error("request failed", "error", err)
-	}
-
 	if c.Request().Method == http.MethodHead {
 		err = c.NoContent(code)
 	} else if isHX(c) {

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"log"
 	"net/http"
 	"slices"
 	"time"
@@ -76,7 +75,7 @@ func (h *Handler) GetOIDCCallback(c *echo.Context) error {
 
 // oidcFailed logs the details and shows the login page with a generic error.
 func (h *Handler) oidcFailed(c *echo.Context, err error) error {
-	log.Printf("sso login failed: %v", err)
+	c.Logger().Warn("sso login failed", "error", err)
 	c.Response().WriteHeader(http.StatusUnauthorized)
 	return Render(c, auth.Show(auth.Data{Op: auth.Login, OIDC: true, Error: "SSO login failed"}))
 }

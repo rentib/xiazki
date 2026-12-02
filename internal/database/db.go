@@ -38,14 +38,16 @@ var indexes = []string{
 func InitDB(path string) (*DB, error) {
 	sqldb, err := sql.Open(sqliteshim.ShimName, "file:"+path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open %s: %w", path, err)
 	}
 	// PRAGMAs are per-connection and the DSN syntax differs between the
 	// drivers sqliteshim may pick, so pin one connection and set them here.
 	sqldb.SetMaxOpenConns(1)
 	for _, p := range []string{"foreign_keys = ON", "journal_mode = WAL", "busy_timeout = 5000", "synchronous = NORMAL"} {
+		// The first query is where the file is actually opened.
 		if _, err := sqldb.Exec("PRAGMA " + p); err != nil {
-			return nil, err
+			_ = sqldb.Close()
+			return nil, fmt.Errorf("open %s (is its directory writable?): %w", path, err)
 		}
 	}
 
@@ -53,7 +55,7 @@ func InitDB(path string) (*DB, error) {
 	db.RegisterModel((*model.BookTag)(nil))
 	if err := db.createSchema(context.Background(), path); err != nil {
 		_ = db.Close()
-		return nil, err
+		return nil, fmt.Errorf("create schema in %s: %w", path, err)
 	}
 	return db, nil
 }

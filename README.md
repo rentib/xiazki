@@ -77,9 +77,11 @@ docker compose up -d
 
 The image keeps the database and covers in the `/data` volume. Configuration
 is via environment variables (`REGISTRATION=open`, `GOOGLE_BOOKS_API_KEY`,
-`ADDR`, `DB_PATH`, `COVERS_DIR`). `APP_ENV=prod` (the default in the image)
-marks cookies as `Secure`, so put it behind an HTTPS reverse proxy; to try it
-over plain HTTP, run with `APP_ENV=dev`.
+`ADDR`, `DB_PATH`, `COVERS_DIR`, `LOG_LEVEL`). `APP_ENV=prod` (the default in
+the image) marks cookies as `Secure` and logs JSON, so put it behind an HTTPS
+reverse proxy; to try it over plain HTTP, run with `APP_ENV=dev`. The image
+runs as UID 65532, so a bind-mounted `/data` must be writable by it (or set
+`user:` in compose).
 
 ## SSO (Authelia)
 Sign-in through any OpenID Connect provider is enabled by setting:
