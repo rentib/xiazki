@@ -75,20 +75,20 @@ binary is all you need to ship.
 
 ## Docker
 ```sh
+cp .env.example .env   # then edit
 docker compose up -d
 ```
 
 The image keeps the database and covers in the `/data` volume. Configuration
-is via environment variables (`XIAZKI_REGISTRATION=open`,
-`XIAZKI_GOOGLE_BOOKS_API_KEY`, `XIAZKI_PORT`, `XIAZKI_DB_PATH`,
-`XIAZKI_COVERS_DIR`, `XIAZKI_LOG_LEVEL`). `XIAZKI_MODE=prod` (the default in
+is via `XIAZKI_*` environment variables, all listed with their values in
+`.env.example`; compose reads them from `.env`. `XIAZKI_MODE=prod` (the default in
 the image) marks cookies as `Secure` and logs JSON, so put it behind an HTTPS
 reverse proxy; to try it over plain HTTP, run with `XIAZKI_MODE=dev`. The image
 runs as UID 65532, so a bind-mounted `/data` must be writable by it (or set
 `user:` in compose).
 
 ## SSO (Authelia)
-Sign-in through any OpenID Connect provider is enabled by setting:
+Sign-in through any OpenID Connect provider is enabled by setting (in `.env`):
 
 ```sh
 XIAZKI_OIDC_ISSUER=https://auth.example.com
