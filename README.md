@@ -70,7 +70,8 @@ make xiazki # or: go build ./cmd/xiazki
 ```
 
 Generated code (`*_templ.go`, `web/static/css/tailwind.css`) is committed, so
-building needs nothing but Go.
+building needs nothing but Go. Static files are embedded, so the resulting
+binary is all you need to ship.
 
 ## Docker
 ```sh

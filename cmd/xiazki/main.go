@@ -14,6 +14,7 @@ import (
 	"xiazki/internal/database"
 	"xiazki/internal/handler"
 	"xiazki/internal/oidc"
+	"xiazki/web"
 
 	"github.com/joho/godotenv"
 	"github.com/labstack/echo/v5"
@@ -114,8 +115,13 @@ func main() {
 	}))
 	e.Use(h.LoadUser)
 
-	e.Static("/static", "web/static")
-	e.File("/static/img/cover.jpeg", "assets/img/cover.jpeg")
+	// Static files are embedded; in dev they're read from disk so CSS/JS edits
+	// show up without a rebuild.
+	static := echo.MustSubFS(web.Static, "static")
+	if !prod {
+		static = os.DirFS("web/static")
+	}
+	e.StaticFS("/static", static)
 
 	// ~10 attempts per minute per IP, bursts of 10
 	authLimit := middleware.RateLimiter(middleware.NewRateLimiterMemoryStoreWithConfig(
