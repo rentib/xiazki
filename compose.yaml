@@ -8,18 +8,18 @@ services:
     volumes:
       - xiazki-data:/data
     environment:
-      # APP_ENV=prod marks cookies Secure: serve over HTTPS (reverse proxy),
-      # or set APP_ENV=dev to try it out over plain HTTP.
-      APP_ENV: ${APP_ENV:-prod}
-      REGISTRATION: ${REGISTRATION:-}
-      GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
-      # SSO (OpenID Connect, e.g. Authelia); enabled when OIDC_ISSUER is set
-      OIDC_ISSUER: ${OIDC_ISSUER:-}
-      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
-      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-      OIDC_REDIRECT_URL: ${OIDC_REDIRECT_URL:-}
-      OIDC_ADMIN_GROUP: ${OIDC_ADMIN_GROUP:-admin}
-      OIDC_USER_GROUP: ${OIDC_USER_GROUP:-user}
+      # XIAZKI_MODE=prod marks cookies Secure: serve over HTTPS (reverse proxy),
+      # or set XIAZKI_MODE=dev to try it out over plain HTTP.
+      XIAZKI_MODE: ${XIAZKI_MODE:-prod}
+      XIAZKI_REGISTRATION: ${XIAZKI_REGISTRATION:-}
+      XIAZKI_GOOGLE_BOOKS_API_KEY: ${XIAZKI_GOOGLE_BOOKS_API_KEY:-}
+      # SSO (OpenID Connect, e.g. Authelia); enabled when XIAZKI_OIDC_ISSUER is set
+      XIAZKI_OIDC_ISSUER: ${XIAZKI_OIDC_ISSUER:-}
+      XIAZKI_OIDC_CLIENT_ID: ${XIAZKI_OIDC_CLIENT_ID:-}
+      XIAZKI_OIDC_CLIENT_SECRET: ${XIAZKI_OIDC_CLIENT_SECRET:-}
+      XIAZKI_OIDC_REDIRECT_URL: ${XIAZKI_OIDC_REDIRECT_URL:-}
+      XIAZKI_OIDC_ADMIN_GROUP: ${XIAZKI_OIDC_ADMIN_GROUP:-admin}
+      XIAZKI_OIDC_USER_GROUP: ${XIAZKI_OIDC_USER_GROUP:-user}
 
 volumes:
   xiazki-data:

@@ -24,21 +24,21 @@ import (
 func env(key, def string) string { return cmp.Or(os.Getenv(key), def) }
 
 func main() {
-	prod := os.Getenv("APP_ENV") == "prod"
+	prod := os.Getenv("XIAZKI_MODE") == "prod"
 	var dotenvErr error
 	if !prod {
 		dotenvErr = godotenv.Load()
 	}
 	logger, err := newLogger(prod)
 	if err != nil {
-		fatal("invalid LOG_LEVEL", err)
+		fatal("invalid XIAZKI_LOG_LEVEL", err)
 	}
 	slog.SetDefault(logger)
 	if dotenvErr != nil {
 		slog.Warn(".env not loaded", "error", dotenvErr)
 	}
 
-	dbPath, coversDir := env("DB_PATH", "xiazki.db"), env("COVERS_DIR", "covers")
+	dbPath, coversDir := env("XIAZKI_DB_PATH", "xiazki.db"), env("XIAZKI_COVERS_DIR", "covers")
 	database, err := database.InitDB(dbPath)
 	if err != nil {
 		fatal("open database", err)
@@ -46,23 +46,23 @@ func main() {
 	defer func() { _ = database.Close() }()
 
 	var sso *oidc.Client
-	if issuer := os.Getenv("OIDC_ISSUER"); issuer != "" {
+	if issuer := os.Getenv("XIAZKI_OIDC_ISSUER"); issuer != "" {
 		sso = oidc.New(oidc.Config{
 			Issuer:       issuer,
-			ClientID:     os.Getenv("OIDC_CLIENT_ID"),
-			ClientSecret: os.Getenv("OIDC_CLIENT_SECRET"),
-			RedirectURL:  os.Getenv("OIDC_REDIRECT_URL"),
+			ClientID:     os.Getenv("XIAZKI_OIDC_CLIENT_ID"),
+			ClientSecret: os.Getenv("XIAZKI_OIDC_CLIENT_SECRET"),
+			RedirectURL:  os.Getenv("XIAZKI_OIDC_REDIRECT_URL"),
 		})
 	}
 
 	h, err := handler.NewHandler(database, handler.Config{
 		CoversDir:         coversDir,
-		GoogleBooksAPIKey: os.Getenv("GOOGLE_BOOKS_API_KEY"),
+		GoogleBooksAPIKey: os.Getenv("XIAZKI_GOOGLE_BOOKS_API_KEY"),
 		SecureCookies:     prod,
-		OpenRegistration:  os.Getenv("REGISTRATION") == "open",
+		OpenRegistration:  os.Getenv("XIAZKI_REGISTRATION") == "open",
 		OIDC:              sso,
-		OIDCAdminGroup:    env("OIDC_ADMIN_GROUP", "admin"),
-		OIDCUserGroup:     env("OIDC_USER_GROUP", "user"),
+		OIDCAdminGroup:    env("XIAZKI_OIDC_ADMIN_GROUP", "admin"),
+		OIDCUserGroup:     env("XIAZKI_OIDC_USER_GROUP", "user"),
 	})
 	if err != nil {
 		fatal("init handler", err)
@@ -73,12 +73,12 @@ func main() {
 		authMode = "oidc"
 	}
 	slog.Info("config",
-		"env", env("APP_ENV", "dev"),
+		"mode", env("XIAZKI_MODE", "dev"),
 		"db", dbPath,
 		"covers", coversDir,
 		"auth", authMode,
-		"registration", env("REGISTRATION", "closed"),
-		"google_books", os.Getenv("GOOGLE_BOOKS_API_KEY") != "",
+		"registration", env("XIAZKI_REGISTRATION", "closed"),
+		"google_books", os.Getenv("XIAZKI_GOOGLE_BOOKS_API_KEY") != "",
 	)
 
 	e := echo.New()
@@ -178,7 +178,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	sc := echo.StartConfig{
-		Address:         env("ADDR", ":8080"),
+		Address:         ":" + env("XIAZKI_PORT", "8080"),
 		HideBanner:      true,
 		GracefulTimeout: 10 * time.Second,
 		OnShutdownError: func(err error) { slog.Error("shutdown", "error", err) },

@@ -16,10 +16,10 @@ WORKDIR /app
 COPY --from=build /out/xiazki /app/xiazki
 COPY --from=build --chown=nonroot:nonroot /out/data /data
 
-ENV APP_ENV=prod \
-	ADDR=:8080 \
-	DB_PATH=/data/xiazki.db \
-	COVERS_DIR=/data/covers
+ENV XIAZKI_MODE=prod \
+	XIAZKI_PORT=8080 \
+	XIAZKI_DB_PATH=/data/xiazki.db \
+	XIAZKI_COVERS_DIR=/data/covers
 EXPOSE 8080
 VOLUME /data
 ENTRYPOINT ["/app/xiazki"]

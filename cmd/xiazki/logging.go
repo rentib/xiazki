@@ -13,10 +13,10 @@ import (
 )
 
 // newLogger logs JSON in prod (for log collectors) and text otherwise, at
-// LOG_LEVEL (debug, info, warn, error; default info).
+// XIAZKI_LOG_LEVEL (debug, info, warn, error; default info).
 func newLogger(prod bool) (*slog.Logger, error) {
 	var level slog.Level
-	if s := os.Getenv("LOG_LEVEL"); s != "" {
+	if s := os.Getenv("XIAZKI_LOG_LEVEL"); s != "" {
 		if err := level.UnmarshalText([]byte(s)); err != nil {
 			return nil, err
 		}

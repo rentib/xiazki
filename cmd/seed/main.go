@@ -22,8 +22,8 @@ import (
 )
 
 func checkEnv(getenv func(string) string) error {
-	if getenv("APP_ENV") == "prod" {
-		return errors.New("refusing to seed with APP_ENV=prod")
+	if getenv("XIAZKI_MODE") == "prod" {
+		return errors.New("refusing to seed with XIAZKI_MODE=prod")
 	}
 	return nil
 }
@@ -45,18 +45,18 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	db, err := database.InitDB(env("DB_PATH", "xiazki.db"))
+	db, err := database.InitDB(env("XIAZKI_DB_PATH", "xiazki.db"))
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	store, err := covers.New(env("COVERS_DIR", "covers"))
+	store, err := covers.New(env("XIAZKI_COVERS_DIR", "covers"))
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	var fetchers []handler.Fetcher
-	if key := os.Getenv("GOOGLE_BOOKS_API_KEY"); key != "" {
+	if key := os.Getenv("XIAZKI_GOOGLE_BOOKS_API_KEY"); key != "" {
 		fetchers = append(fetchers, googlebooks.NewFetcher(key))
 	}
 	fetchers = append(fetchers, openlibrary.NewFetcher())

@@ -79,10 +79,11 @@ docker compose up -d
 ```
 
 The image keeps the database and covers in the `/data` volume. Configuration
-is via environment variables (`REGISTRATION=open`, `GOOGLE_BOOKS_API_KEY`,
-`ADDR`, `DB_PATH`, `COVERS_DIR`, `LOG_LEVEL`). `APP_ENV=prod` (the default in
+is via environment variables (`XIAZKI_REGISTRATION=open`,
+`XIAZKI_GOOGLE_BOOKS_API_KEY`, `XIAZKI_PORT`, `XIAZKI_DB_PATH`,
+`XIAZKI_COVERS_DIR`, `XIAZKI_LOG_LEVEL`). `XIAZKI_MODE=prod` (the default in
 the image) marks cookies as `Secure` and logs JSON, so put it behind an HTTPS
-reverse proxy; to try it over plain HTTP, run with `APP_ENV=dev`. The image
+reverse proxy; to try it over plain HTTP, run with `XIAZKI_MODE=dev`. The image
 runs as UID 65532, so a bind-mounted `/data` must be writable by it (or set
 `user:` in compose).
 
@@ -90,20 +91,20 @@ runs as UID 65532, so a bind-mounted `/data` must be writable by it (or set
 Sign-in through any OpenID Connect provider is enabled by setting:
 
 ```sh
-OIDC_ISSUER=https://auth.example.com
-OIDC_CLIENT_ID=...
-OIDC_CLIENT_SECRET=...
-OIDC_REDIRECT_URL=https://<your-instance>/auth/oidc/callback
-OIDC_ADMIN_GROUP=admin # optional, default admin
-OIDC_USER_GROUP=user   # optional, default user
+XIAZKI_OIDC_ISSUER=https://auth.example.com
+XIAZKI_OIDC_CLIENT_ID=...
+XIAZKI_OIDC_CLIENT_SECRET=...
+XIAZKI_OIDC_REDIRECT_URL=https://<your-instance>/auth/oidc/callback
+XIAZKI_OIDC_ADMIN_GROUP=admin # optional, default admin
+XIAZKI_OIDC_USER_GROUP=user   # optional, default user
 ```
 
 SSO then replaces passwords: the login page only offers *Sign in with SSO*,
 and password login, registration, changing passwords and creating users from
-the admin page are gone (unset `OIDC_ISSUER` to get them back). The provider's
-`groups` claim decides access on every login: members of `OIDC_ADMIN_GROUP`
-are admins, members of `OIDC_USER_GROUP` regular users, anyone else is turned
-away. On first SSO login the user is linked to the local account with the
+the admin page are gone (unset `XIAZKI_OIDC_ISSUER` to get them back). The
+provider's `groups` claim decides access on every login: members of
+`XIAZKI_OIDC_ADMIN_GROUP` are admins, members of `XIAZKI_OIDC_USER_GROUP`
+regular users, anyone else is turned away. On first SSO login the user is linked to the local account with the
 same username, or a new account is created. Authelia client config:
 
 ```yaml
@@ -112,7 +113,7 @@ identity_providers:
     clients:
       - client_id: xiazki
         client_name: xiazki
-        client_secret: '$pbkdf2-sha512$...' # digest of OIDC_CLIENT_SECRET
+        client_secret: '$pbkdf2-sha512$...' # digest of XIAZKI_OIDC_CLIENT_SECRET
         redirect_uris: ['https://books.example.com/auth/oidc/callback']
         scopes: [openid, profile, groups]
         authorization_policy: two_factor
@@ -141,4 +142,4 @@ the output; `make check-generated` fails if the committed output is stale.
 
 On a fresh database, `make seed` adds a `dev`/`dev` admin, ~30 real books
 (fetched by ISBN from `cmd/seed/isbns.txt`, with covers) and some reading
-activity. It refuses to run with `APP_ENV=prod` or on a non-empty database.
+activity. It refuses to run with `XIAZKI_MODE=prod` or on a non-empty database.

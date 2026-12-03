@@ -280,7 +280,7 @@ func TestCheckEnv(t *testing.T) {
 	for env, wantErr := range map[string]bool{"prod": true, "": false, "dev": false} {
 		err := checkEnv(func(string) string { return env })
 		if (err != nil) != wantErr {
-			t.Errorf("APP_ENV=%q: err %v", env, err)
+			t.Errorf("XIAZKI_MODE=%q: err %v", env, err)
 		}
 	}
 }
