@@ -4,10 +4,13 @@
 # Pure-Go SQLite (modernc) via sqliteshim, so CGO is off ----
 FROM golang:1.27.4-alpine AS build
 WORKDIR /src
-COPY go.mod go.sum ./
-RUN go mod download
+# No `go mod download`: it would also fetch the dev tools' deps (air pulls in
+# hugo, libsass). go build fetches only what the binary imports; cache mounts
+# keep modules and compiled packages across builds.
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/xiazki ./cmd/xiazki \
+RUN --mount=type=cache,target=/go/pkg/mod \
+	--mount=type=cache,target=/root/.cache/go-build \
+	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/xiazki ./cmd/xiazki \
 	&& mkdir -p /out/data
 
 # ---- runtime ----
