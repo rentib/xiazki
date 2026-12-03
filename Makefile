@@ -4,15 +4,23 @@ TAILWIND := npx @tailwindcss/cli --input ./assets/css/input.css --output ./web/s
 
 all: xiazki
 
-xiazki: templ tailwind
+# Generated output (*_templ.go, tailwind.css) is committed, so building
+# needs only Go. Run `make generate` after editing templates or styles.
+xiazki:
 	go build -o xiazki ./cmd/xiazki
+
+generate: templ tailwind
+
+check-generated: generate
+	@out=$$(git status --porcelain -- '*_templ.go' web/static/css/tailwind.css); \
+		[ -z "$$out" ] || { echo "$$out"; echo "generated files differ from HEAD: commit them" >&2; exit 1; }
 
 node_modules: package.json package-lock.json
 	npm ci
 	@touch node_modules
 
 templ:
-	$(TEMPL) generate --include-version --log-level=warn
+	$(TEMPL) generate --include-version=false --log-level=warn
 
 tailwind: node_modules
 	$(TAILWIND) --optimize --minify
@@ -36,7 +44,7 @@ dev-templ:
 		--watch \
 		--proxy="http://localhost:8080" \
 		--open-browser=false \
-		--include-version \
+		--include-version=false \
 		--log-level=warn
 
 dev-tailwind:
@@ -63,4 +71,4 @@ fmt:
 clean:
 	rm -rf tmp xiazki
 
-.PHONY: all templ tailwind dev dev-server dev-templ dev-tailwind dev-sync seed lint fmt clean
+.PHONY: all xiazki generate check-generated templ tailwind dev dev-server dev-templ dev-tailwind dev-sync seed lint fmt clean

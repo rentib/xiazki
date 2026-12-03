@@ -64,11 +64,13 @@ Register
 
 ## Building
 - go 1.26
-- node/npm (for the tailwind CLI)
 
 ```sh
-make xiazki
+make xiazki # or: go build ./cmd/xiazki
 ```
+
+Generated code (`*_templ.go`, `web/static/css/tailwind.css`) is committed, so
+building needs nothing but Go.
 
 ## Docker
 ```sh
@@ -131,6 +133,10 @@ make dev
 ```
 
 Then open http://localhost:7331 (templ's live-reload proxy in front of :8080).
+
+`make dev` regenerates templates and CSS as you edit. Outside of it, run
+`make generate` after changing `.templ` files or Tailwind classes and commit
+the output; `make check-generated` fails if the committed output is stale.
 
 On a fresh database, `make seed` adds a `dev`/`dev` admin, ~30 real books
 (fetched by ISBN from `cmd/seed/isbns.txt`, with covers) and some reading
