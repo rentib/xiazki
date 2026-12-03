@@ -76,16 +76,18 @@ binary is all you need to ship.
 ## Docker
 ```sh
 cp .env.example .env   # then edit
+mkdir -p data          # else Docker creates it owned by root
 docker compose up -d
 ```
 
-The image keeps the database and covers in the `/data` volume. Configuration
+The database and covers are kept in `./data` (mounted at `/data`). Configuration
 is via `XIAZKI_*` environment variables, all listed with their values in
 `.env.example`; compose reads them from `.env`. `XIAZKI_MODE=prod` (the default in
 the image) marks cookies as `Secure` and logs JSON, so put it behind an HTTPS
-reverse proxy; to try it over plain HTTP, run with `XIAZKI_MODE=dev`. The image
-runs as UID 65532, so a bind-mounted `/data` must be writable by it (or set
-`user:` in compose).
+reverse proxy; to try it over plain HTTP, run with `XIAZKI_MODE=dev`. The
+container runs as `user: "1000:1000"` (set in `compose.yaml`) so it can write
+to `./data` and the files stay owned by you; change it if your `id -u`/`id -g`
+differ.
 
 ## SSO (Authelia)
 Sign-in through any OpenID Connect provider is enabled by setting (in `.env`):

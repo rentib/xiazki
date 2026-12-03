@@ -5,3 +5,4 @@ xiazki.db*
 *_templ.txt
 /covers/
 .env
+/data/
