@@ -144,7 +144,8 @@ spellings are not accepted.
   and the file's book details are ignored. Books are shared by all users, so
   an import never changes them. Otherwise the ISBN is looked up in every
   source (Biblioteka Narodowa, Google Books, Open Library), like autofill
-  does, and the cover is downloaded:
+  does, and the cover is downloaded. If no source has a cover, Amazon's
+  image server is tried as a last resort (also in autofill):
   - Book details in the file **take priority** over what the sources found,
     field by field. Fields you leave empty are filled from the sources.
   - The book keeps **your** ISBN, even if a source answers with another

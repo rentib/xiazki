@@ -70,13 +70,16 @@ type match struct {
 type edition struct {
 	id      string
 	answers []match
+	cover   string // from the cover finder, used when no answer has one
 }
 
 // GetAddBookAutofillSSE queries all fetchers concurrently (by ISBN, or the
 // Searchers by title/author) and streams each match as a "match" event.
 // Answers for the same edition (ISBN-13) merge into one card: the first one
 // appends it, later ones re-send it merged with hx-swap-oob to replace it in
-// place. A final "close" event replaces the spinner.
+// place. Once all fetchers are done, cards still without a cover ask the
+// cover finder and are re-sent if it has one. A final "close" event replaces
+// the spinner.
 func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 	v, _, ok := parseAutofill(c.QueryParams())
 	if !ok {
@@ -134,21 +137,58 @@ func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 			return nil // client went away; deferred cancel stops the fetchers
 		}
 	}
+	for e := range h.findCovers(ctx, editions) {
+		if err := sseEvent(ctx, w, "match", h.matchItem(e, true)); err != nil {
+			return nil
+		}
+	}
 	_ = sseEvent(ctx, w, "close", autofill.Done(n))
 	return nil
 }
 
-// matchItem renders an edition's merged card; oob replaces the sent one.
-func (h *Handler) matchItem(e *edition, oob bool) templ.Component {
+// findCovers asks the cover finder, concurrently, for the editions whose
+// merged answer has no cover, and yields those it found one for.
+func (h *Handler) findCovers(ctx context.Context, editions map[string]*edition) <-chan *edition {
+	found := make(chan *edition)
+	var wg sync.WaitGroup
+	for _, e := range editions {
+		b := e.merged()
+		if b.CoverURL != "" {
+			continue
+		}
+		wg.Go(func() {
+			if e.cover = findCover(ctx, h.coverFinder, b); e.cover != "" {
+				select {
+				case found <- e:
+				case <-ctx.Done():
+				}
+			}
+		})
+	}
+	go func() { wg.Wait(); close(found) }()
+	return found
+}
+
+// merged combines the edition's answers, most trusted first.
+func (e *edition) merged() *model.Book {
 	books := make([]*model.Book, len(e.answers))
-	var sources []string
 	for i, a := range e.answers {
 		books[i] = a.book
+	}
+	b := mergeBooks(books)
+	b.CoverURL = cmp.Or(b.CoverURL, e.cover)
+	return b
+}
+
+// matchItem renders an edition's merged card; oob replaces the sent one.
+func (h *Handler) matchItem(e *edition, oob bool) templ.Component {
+	var sources []string
+	for _, a := range e.answers {
 		if name := h.fetcher[a.source].Name(); !slices.Contains(sources, name) {
 			sources = append(sources, name)
 		}
 	}
-	return autofill.MatchItem(mergeBooks(books), sources, e.id, oob)
+	return autofill.MatchItem(e.merged(), sources, e.id, oob)
 }
 
 // lookupFunc returns how f answers the request, or nil when it can't (a

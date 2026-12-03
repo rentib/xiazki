@@ -15,10 +15,14 @@ import (
 // lookupTimeout bounds each source's answer to an ISBN lookup.
 const lookupTimeout = 20 * time.Second
 
+// coverTimeout bounds the cover finder's answer for one book.
+const coverTimeout = 10 * time.Second
+
 // lookupISBN asks every fetcher for the (normalized, valid) ISBN at once and
-// merges their answers in trust order, as autofill does for one edition. It
-// returns httpjson.ErrNotFound when no source knows the ISBN.
-func lookupISBN(ctx context.Context, fetchers []Fetcher, isbn string) (*model.Book, error) {
+// merges their answers in trust order, as autofill does for one edition. When
+// none has a cover, finder (if not nil) is asked for one. It returns
+// httpjson.ErrNotFound when no fetcher knows the ISBN.
+func lookupISBN(ctx context.Context, fetchers []Fetcher, finder CoverFinder, isbn string) (*model.Book, error) {
 	v := autofill.AutofillFormValues{ISBN: isbn}
 	answers := make([]*model.Book, len(fetchers))
 	var wg sync.WaitGroup
@@ -49,5 +53,28 @@ func lookupISBN(ctx context.Context, fetchers []Fetcher, isbn string) (*model.Bo
 	if len(found) == 0 {
 		return nil, httpjson.ErrNotFound
 	}
-	return mergeBooks(found), nil
+	b := mergeBooks(found)
+	if b.CoverURL == "" {
+		b.CoverURL = findCover(ctx, finder, b)
+	}
+	return b, nil
+}
+
+// findCover asks finder (if not nil) for the cover of b's edition, returning
+// "" when there is none or b has no ISBN.
+func findCover(ctx context.Context, finder CoverFinder, b *model.Book) string {
+	isbn := editionKey(b)
+	if finder == nil || isbn == "" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, coverTimeout)
+	defer cancel()
+	u, err := finder.CoverURL(ctx, isbn)
+	if err != nil {
+		if !errors.Is(err, httpjson.ErrNotFound) && ctx.Err() == nil {
+			slog.Warn("cover lookup failed", "isbn", isbn, "error", err)
+		}
+		return ""
+	}
+	return u
 }

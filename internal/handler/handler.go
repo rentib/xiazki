@@ -13,6 +13,7 @@ import (
 	"xiazki/internal/database"
 	"xiazki/internal/model"
 	"xiazki/internal/oidc"
+	"xiazki/internal/services/amazon"
 	"xiazki/internal/services/bibliotekanarodowa"
 	"xiazki/internal/services/googlebooks"
 	"xiazki/internal/services/openlibrary"
@@ -35,6 +36,12 @@ type Searcher interface {
 	Search(ctx context.Context, title, author string, limit int) ([]*model.Book, error)
 }
 
+// CoverFinder looks only for a cover image URL by (normalized, valid) ISBN.
+// It returns httpjson.ErrNotFound when it has none.
+type CoverFinder interface {
+	CoverURL(ctx context.Context, isbn string) (string, error)
+}
+
 type Config struct {
 	CoversDir         string // where cover images are stored
 	GoogleBooksAPIKey string
@@ -52,7 +59,9 @@ type Handler struct {
 	cfg     Config
 	covers  *covers.Store
 	fetcher []Fetcher
-	imports importJobs
+	// coverFinder fills in covers the fetchers lack; nil disables it.
+	coverFinder CoverFinder
+	imports     importJobs
 }
 
 func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
@@ -71,6 +80,7 @@ func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
 			googlebooks.NewFetcher(cfg.GoogleBooksAPIKey),
 			openlibrary.NewFetcher(),
 		},
+		coverFinder: amazon.NewCovers(),
 	}
 	h.sweepCovers(context.Background())
 	return h, nil

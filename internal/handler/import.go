@@ -259,7 +259,7 @@ func (h *Handler) importOne(ctx context.Context, userID uuid.UUID, row importLin
 	default:
 		b, found := mine, false
 		if row.ISBN != "" {
-			switch fetched, err := lookupISBN(ctx, h.fetcher, row.ISBN); {
+			switch fetched, err := lookupISBN(ctx, h.fetcher, h.coverFinder, row.ISBN); {
 			case err == nil:
 				b, found = mergeBooks([]*model.Book{mine, fetched}), true
 				// The row's ISBN is the user's edition; sources sometimes

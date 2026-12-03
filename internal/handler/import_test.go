@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,13 +120,27 @@ func (f fakeFetcher) GetISBN(ctx context.Context, isbn string) (*model.Book, err
 
 const isbnDune = "9780441172719"
 
+// fakeCoverFinder has covers by ISBN-13 and counts its calls.
+type fakeCoverFinder struct {
+	covers map[string]string
+	calls  *atomic.Int32
+}
+
+func (f fakeCoverFinder) CoverURL(ctx context.Context, isbn string) (string, error) {
+	f.calls.Add(1)
+	if u, ok := f.covers[isbn]; ok {
+		return u, nil
+	}
+	return "", httpjson.ErrNotFound
+}
+
 func TestLookupISBN(t *testing.T) {
 	ctx := context.Background()
 	trusted := fakeFetcher{books: map[string]*model.Book{isbnDune: {Title: "Diuna"}}}
 	other := fakeFetcher{books: map[string]*model.Book{isbnDune: {Title: "Dune", PageCount: 412, Authors: model.PeopleFromNames("Frank Herbert")}}}
 	broken := fakeFetcher{err: errors.New("boom")}
 
-	b, err := lookupISBN(ctx, []Fetcher{broken, trusted, other}, isbnDune)
+	b, err := lookupISBN(ctx, []Fetcher{broken, trusted, other}, nil, isbnDune)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,8 +150,29 @@ func TestLookupISBN(t *testing.T) {
 	if b.ISBN10 != "0441172717" || b.ISBN13 != isbnDune {
 		t.Errorf("ISBNs not filled: %q %q", b.ISBN10, b.ISBN13)
 	}
-	if _, err := lookupISBN(ctx, []Fetcher{broken, fakeFetcher{}}, isbnDune); !errors.Is(err, httpjson.ErrNotFound) {
+	var calls atomic.Int32
+	finder := fakeCoverFinder{covers: map[string]string{isbnDune: "https://amazon/dune.jpg"}, calls: &calls}
+	if _, err := lookupISBN(ctx, []Fetcher{broken, fakeFetcher{}}, finder, isbnDune); !errors.Is(err, httpjson.ErrNotFound) {
 		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+	if n := calls.Load(); n != 0 {
+		t.Errorf("cover finder asked %d times for an unknown ISBN", n)
+	}
+}
+
+func TestLookupISBNCover(t *testing.T) {
+	ctx := context.Background()
+	var calls atomic.Int32
+	finder := fakeCoverFinder{covers: map[string]string{isbnDune: "https://amazon/dune.jpg"}, calls: &calls}
+	bare := fakeFetcher{books: map[string]*model.Book{isbnDune: {Title: "Dune"}}}
+	withCover := fakeFetcher{books: map[string]*model.Book{isbnDune: {Title: "Dune", CoverURL: "https://ol/dune.jpg"}}}
+
+	if b, err := lookupISBN(ctx, []Fetcher{bare}, finder, isbnDune); err != nil || b.CoverURL != "https://amazon/dune.jpg" {
+		t.Errorf("no source cover: cover = %q, err = %v", b.CoverURL, err)
+	}
+	calls.Store(0)
+	if b, err := lookupISBN(ctx, []Fetcher{bare, withCover}, finder, isbnDune); err != nil || b.CoverURL != "https://ol/dune.jpg" || calls.Load() != 0 {
+		t.Errorf("source cover: cover = %q, err = %v, finder calls = %d", b.CoverURL, err, calls.Load())
 	}
 }
 
