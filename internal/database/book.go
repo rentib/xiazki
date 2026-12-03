@@ -94,15 +94,41 @@ func (f BookFilter) Apply(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQu
 	}
 }
 
-// ListBooks returns books (newest first) with people and the user's events.
-// filter may narrow the query (e.g. to one person's books); it may be nil.
+// bookOrder sorts books for the user: by status (reading, finished, to read,
+// unread, dropped; a book's status is its latest event in eventOrder), then
+// the latest end (finish or drop) date, then the latest start date, newest
+// first, then by title. The user's events are aggregated in one pass over the
+// events_user_book index, already grouped by book.
+func bookOrder(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQuery {
+	return func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.
+			Join(`LEFT JOIN (SELECT book_id,
+					MAX(type = ?) AS finished, MAX(type = ?) AS dropped, MAX(type = ?) AS reading,
+					MAX(CASE WHEN type <> ? THEN date END) AS ended,
+					MAX(CASE WHEN type = ? THEN date END) AS started
+				FROM events WHERE user_id = ? GROUP BY book_id) AS ev ON ev.book_id = book.id`,
+				model.EventFinished, model.EventDropped, model.EventReading,
+				model.EventReading, model.EventReading, userID).
+			Join("LEFT JOIN to_read AS shelf ON shelf.book_id = book.id AND shelf.user_id = ?", userID).
+			OrderExpr(`CASE
+				WHEN ev.finished THEN 1
+				WHEN ev.dropped THEN 4
+				WHEN ev.reading THEN 0
+				WHEN shelf.book_id IS NOT NULL THEN 2
+				ELSE 3
+			END, ev.ended DESC, ev.started DESC, book.title COLLATE NOCASE, book.id`)
+	}
+}
+
+// ListBooks returns books with people and the user's events, in bookOrder. filter may narrow the query
+// (e.g. to one person's books); it may be nil.
 func (db *DB) ListBooks(ctx context.Context, userID uuid.UUID, filter func(*bun.SelectQuery) *bun.SelectQuery) ([]*model.Book, error) {
 	var books []*model.Book
 	q := db.NewSelect().Model(&books).
 		Relation("Credits", creditOrder).Relation("Credits.Person").
 		Relation("Events", eventOrder(userID)).
 		Relation("ToRead", mine(userID)).
-		Order("book.created_at DESC", "book.id DESC")
+		Apply(bookOrder(userID))
 	if filter != nil {
 		q = q.Apply(filter)
 	}

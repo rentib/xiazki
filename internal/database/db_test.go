@@ -107,10 +107,11 @@ func TestBookLifecycle(t *testing.T) {
 
 	books, err = db.ListBooks(ctx, uid, nil)
 	must(t, err)
-	if len(books) != 2 || len(books[1].Events) != 2 {
+	i := slices.IndexFunc(books, func(x *model.Book) bool { return x.ID == b.ID })
+	if len(books) != 2 || i < 0 || len(books[i].Events) != 2 {
 		t.Fatalf("unexpected list: %d books", len(books))
 	}
-	if err := db.DeleteEvent(ctx, books[1].Events[0].ID, uuid.New()); !errors.Is(err, sql.ErrNoRows) {
+	if err := db.DeleteEvent(ctx, books[i].Events[0].ID, uuid.New()); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("other user deleted event: %v", err)
 	}
 
@@ -388,5 +389,42 @@ func TestGetBookIDByTitleAuthors(t *testing.T) {
 		if _, err := db.GetBookIDByTitleAuthors(ctx, tt.title, tt.authors); !errors.Is(err, sql.ErrNoRows) {
 			t.Errorf("%q %q: err = %v, want sql.ErrNoRows", tt.title, tt.authors, err)
 		}
+	}
+}
+
+func TestListBooksOrder(t *testing.T) {
+	db, uid := newDB(t)
+	other := newUser(t, db, "other")
+	ctx := context.Background()
+	day := func(d int) time.Time { return time.Date(2024, 1, d, 0, 0, 0, 0, time.UTC) }
+	ids := map[string]int64{}
+	for _, title := range []string{"Dropped", "banana", "Finished old", "To read", "Reading new", "apple", "Finished new", "Reading old"} {
+		b := &model.Book{Title: title}
+		must(t, db.InsertBook(ctx, b))
+		ids[title] = b.ID
+	}
+	ev := func(u uuid.UUID, title string, typ model.EventType, d int) {
+		must(t, db.InsertEvent(ctx, &model.Event{UserID: u, BookID: ids[title], Type: typ, Date: day(d)}))
+	}
+	ev(uid, "Finished old", model.EventReading, 1)
+	ev(uid, "Finished old", model.EventFinished, 5)
+	ev(uid, "Finished new", model.EventReading, 6)
+	ev(uid, "Finished new", model.EventFinished, 9)
+	ev(uid, "Reading old", model.EventReading, 2)
+	ev(uid, "Reading new", model.EventReading, 8)
+	ev(uid, "Dropped", model.EventReading, 20)
+	ev(uid, "Dropped", model.EventDropped, 21)
+	ev(other, "banana", model.EventFinished, 30) // other user's events must not count
+	must(t, db.SetToRead(ctx, uid, ids["To read"], true))
+
+	books, err := db.ListBooks(ctx, uid, nil)
+	must(t, err)
+	var got []string
+	for _, b := range books {
+		got = append(got, b.Title)
+	}
+	want := []string{"Reading new", "Reading old", "Finished new", "Finished old", "To read", "apple", "banana", "Dropped"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
