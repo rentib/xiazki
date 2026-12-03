@@ -11,7 +11,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/xiazki ./cmd/xiazk
 	&& mkdir -p /out/data
 
 # ---- runtime ----
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian13:nonroot
 WORKDIR /app
 COPY --from=build /out/xiazki /app/xiazki
 COPY --from=build --chown=nonroot:nonroot /out/data /data
