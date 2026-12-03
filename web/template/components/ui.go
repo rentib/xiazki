@@ -18,9 +18,10 @@ func Btn(c string) string { return btn + solid[c] }
 func Outline(c string) string { return btn + "border " + outline[c] }
 
 var solid = map[string]string{
-	"blue":  "bg-blue text-background hover:bg-blue-light focus:ring-blue-light",
-	"green": "bg-green text-background hover:bg-green-light focus:ring-green-light",
-	"gray":  "bg-gray text-background hover:bg-gray-light focus:ring-gray-light",
+	"blue":   "bg-blue text-background hover:bg-blue-light focus:ring-blue-light",
+	"green":  "bg-green text-background hover:bg-green-light focus:ring-green-light",
+	"gray":   "bg-gray text-background hover:bg-gray-light focus:ring-gray-light",
+	"yellow": "bg-yellow text-background hover:bg-yellow-light focus:ring-yellow-light",
 }
 
 var outline = map[string]string{

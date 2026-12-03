@@ -59,9 +59,28 @@ templ AutofillModal(data Data) {
 			<p class="text-foreground2 text-sm">or, without an ISBN, search by</p>
 			@c.Input("title", "Title", "", "text", data.Errors, data.Values.Title)
 			@c.Input("author", "Author", "", "text", data.Errors, data.Values.Author)
-			@c.ModalActions("Autofill")
+			<div class="hidden space-y-2" data-scanner>
+				<video class="bg-gray w-full rounded-md" playsinline muted></video>
+				<button type="button" class={ c.Btn("gray") + " w-full" } data-scan-cancel>Stop scanning</button>
+			</div>
+			<div class="flex justify-end gap-2">
+				<button type="button" class={ c.Btn("gray") } data-close-modal>Cancel</button>
+				<button type="submit" class={ c.Btn("blue") }>Autofill</button>
+				// Shown by app.js when the browser can read EAN-13 barcodes.
+				<button type="button" class={ c.Btn("yellow") + " hidden px-2" } data-scan-isbn aria-label="Scan ISBN barcode" title="Scan ISBN barcode">
+					@scanIcon()
+				</button>
+			</div>
 		</form>
 	}
+}
+
+// scanIcon is a barcode in a viewfinder.
+templ scanIcon() {
+	<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+		<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"></path>
+		<path d="M7 8v8M10 8v8M13 8v8M17 8v8"></path>
+	</svg>
 }
 
 templ MatchListModal(data Data) {

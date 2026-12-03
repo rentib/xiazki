@@ -1,6 +1,7 @@
 // Small client-side helpers; no inline scripts so the CSP can stay strict.
 (() => {
   const closeModal = () => {
+    stopScanner();
     const m = document.getElementById("modal");
     if (m) m.innerHTML = "";
   };
@@ -92,4 +93,75 @@
     },
     true,
   );
+
+  // ISBN scanner (autofill modal): reads a book's EAN-13 barcode with the
+  // browser's BarcodeDetector; the button stays hidden where it's missing.
+  const scanSupported =
+    "BarcodeDetector" in window
+      ? BarcodeDetector.getSupportedFormats()
+          .then((f) => f.includes("ean_13"))
+          .catch(() => false)
+      : Promise.resolve(false);
+  let scan = null; // {stream, timer, panel} while the camera is on
+
+  function stopScanner() {
+    if (!scan) return;
+    scan.stream.getTracks().forEach((t) => t.stop());
+    clearInterval(scan.timer);
+    scan.panel.classList.add("hidden");
+    scan = null;
+  }
+
+  document.addEventListener("htmx:load", async (e) => {
+    const btns = e.detail.elt.querySelectorAll("[data-scan-isbn]");
+    if (btns.length && (await scanSupported))
+      btns.forEach((b) => b.classList.remove("hidden"));
+  });
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    if (e.detail.target?.id === "modal") stopScanner();
+  });
+
+  document.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-scan-cancel]")) return stopScanner();
+    const btn = e.target.closest("[data-scan-isbn]");
+    if (!btn || scan) return;
+    const form = btn.closest("form");
+    const panel = form.querySelector("[data-scanner]");
+    const video = panel.querySelector("video");
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+      });
+    } catch (err) {
+      return toast("Camera unavailable: " + err.message);
+    }
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    panel.classList.remove("hidden");
+    const detector = new BarcodeDetector({ formats: ["ean_13"] });
+    let busy = false;
+    const timer = setInterval(async () => {
+      if (busy || !scan || video.readyState < 2) return;
+      busy = true;
+      try {
+        const codes = await detector.detect(video);
+        // Bookland EAN (978/979) is the ISBN-13; skips price/store codes.
+        const isbn = codes
+          .map((c) => c.rawValue)
+          .find((v) => /^97[89]\d{10}$/.test(v));
+        if (isbn && scan) {
+          stopScanner();
+          const field = form.elements.isbn;
+          field.value = isbn;
+          field.focus();
+        }
+      } catch {
+        // a frame that can't be read; try the next one
+      } finally {
+        busy = false;
+      }
+    }, 200);
+    scan = { stream, timer, panel };
+  });
 })();
