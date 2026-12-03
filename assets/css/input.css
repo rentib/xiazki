@@ -44,6 +44,8 @@
   --blue-light: light-dark(#1d4ed8, #60a5fa);
   --yellow: light-dark(#ca8a04, #eab308);
   --yellow-light: light-dark(#a16207, #facc15);
+  --orange: light-dark(#ea580c, #f97316);
+  --orange-light: light-dark(#c2410c, #fb923c);
   --purple: light-dark(#9333ea, #a855f7);
   --purple-light: light-dark(#7e22ce, #c084fc);
   --aqua: light-dark(#0d9488, #14b8a6);
@@ -81,6 +83,8 @@
   --blue-light: light-dark(#076678, #83a598);
   --yellow: light-dark(#d79921, #d79921);
   --yellow-light: light-dark(#b57614, #fabd2f);
+  --orange: light-dark(#d65d0e, #d65d0e);
+  --orange-light: light-dark(#af3a03, #fe8019);
   --purple: light-dark(#b16286, #b16286);
   --purple-light: light-dark(#8f3f71, #d3869b);
   --aqua: light-dark(#689d6a, #689d6a);
@@ -134,6 +138,8 @@
   --color-blue-light: var(--blue-light);
   --color-yellow: var(--yellow);
   --color-yellow-light: var(--yellow-light);
+  --color-orange: var(--orange);
+  --color-orange-light: var(--orange-light);
   --color-purple: var(--purple);
   --color-purple-light: var(--purple-light);
   --color-aqua: var(--aqua);

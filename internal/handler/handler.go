@@ -52,6 +52,7 @@ type Handler struct {
 	cfg     Config
 	covers  *covers.Store
 	fetcher []Fetcher
+	imports importJobs
 }
 
 func NewHandler(db *database.DB, cfg Config) (*Handler, error) {

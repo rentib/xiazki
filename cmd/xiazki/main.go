@@ -157,6 +157,7 @@ func main() {
 	e.GET("/admin", h.GetAdmin, auth, admin)
 	e.GET("/covers/:name", h.GetCover, auth)
 	e.GET("/add_book/autofill/sse", h.GetAddBookAutofillSSE, auth) // EventSource can't set headers
+	e.GET("/profile/import/:token/sse", h.GetProfileImportSSE, auth)
 
 	// htmx fragments and mutations
 	e.GET("/add_book/autofill", h.GetAddBookAutofill, auth, hx)
@@ -173,6 +174,8 @@ func main() {
 	e.POST("/book/:id/to_read", withID(h.PostBookToRead), auth, hx)
 	e.DELETE("/book/:id/to_read", withID(h.DeleteBookToRead), auth, hx)
 	e.POST("/user/theme", h.PostUserTheme, auth, hx)
+	e.GET("/profile/import", h.GetProfileImport, auth, hx)
+	e.POST("/profile/import", h.PostProfileImport, auth, hx, middleware.BodyLimit(1<<20))
 	e.POST("/admin/users/:id/disabled", h.PostAdminUserDisabled, auth, hx, admin)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

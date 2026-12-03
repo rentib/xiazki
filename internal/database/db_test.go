@@ -347,3 +347,46 @@ func TestUserForOIDC(t *testing.T) {
 		t.Fatalf("err = %v, want ErrConflict", err)
 	}
 }
+
+func TestGetBookIDByISBN(t *testing.T) {
+	db, _ := newDB(t)
+	ctx := context.Background()
+	b := &model.Book{Title: "A", ISBN10: "0306406152", ISBN13: "9780306406157", Authors: model.PeopleFromNames("X")}
+	must(t, db.InsertBook(ctx, b))
+
+	for _, tt := range []struct{ isbn10, isbn13 string }{
+		{"0306406152", ""}, {"", "9780306406157"}, {"0306406152", "9780306406157"},
+		{"0000000000", "9780306406157"},
+	} {
+		id, err := db.GetBookIDByISBN(ctx, tt.isbn10, tt.isbn13)
+		if err != nil || id != b.ID {
+			t.Errorf("GetBookIDByISBN(%q, %q) = %d, %v; want %d", tt.isbn10, tt.isbn13, id, err, b.ID)
+		}
+	}
+	for _, tt := range []struct{ isbn10, isbn13 string }{{"", ""}, {"0441013597", "9780441013593"}} {
+		if _, err := db.GetBookIDByISBN(ctx, tt.isbn10, tt.isbn13); !errors.Is(err, sql.ErrNoRows) {
+			t.Errorf("GetBookIDByISBN(%q, %q) err = %v, want sql.ErrNoRows", tt.isbn10, tt.isbn13, err)
+		}
+	}
+}
+
+func TestGetBookIDByTitleAuthors(t *testing.T) {
+	db, _ := newDB(t)
+	ctx := context.Background()
+	noISBN := &model.Book{Title: "Notes", Authors: model.PeopleFromNames("Ann, Bob")}
+	must(t, db.InsertBook(ctx, noISBN))
+	// same title and authors, but an edition with an ISBN: never matched
+	must(t, db.InsertBook(ctx, &model.Book{Title: "Lore", ISBN13: "9780306406157", Authors: model.PeopleFromNames("Ann")}))
+
+	if id, err := db.GetBookIDByTitleAuthors(ctx, "notes", []string{"bob", "Ann"}); err != nil || id != noISBN.ID {
+		t.Errorf("got %d, %v; want %d", id, err, noISBN.ID)
+	}
+	for _, tt := range []struct {
+		title   string
+		authors []string
+	}{{"Notes", []string{"Ann"}}, {"Notes", []string{"Ann", "Bob", "Cy"}}, {"Other", []string{"Ann", "Bob"}}, {"Lore", []string{"Ann"}}} {
+		if _, err := db.GetBookIDByTitleAuthors(ctx, tt.title, tt.authors); !errors.Is(err, sql.ErrNoRows) {
+			t.Errorf("%q %q: err = %v, want sql.ErrNoRows", tt.title, tt.authors, err)
+		}
+	}
+}

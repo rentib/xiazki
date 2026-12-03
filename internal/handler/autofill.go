@@ -85,11 +85,8 @@ func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 	ctx, cancel := context.WithTimeout(c.Request().Context(), 20*time.Second)
 	defer cancel()
 
-	w := c.Response()
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(http.StatusOK)
-	if err := http.NewResponseController(w).Flush(); err != nil {
+	w, err := startSSE(c)
+	if err != nil {
 		return err
 	}
 
@@ -176,6 +173,15 @@ func lookupFunc(f Fetcher, v autofill.AutofillFormValues) func(context.Context) 
 	return func(ctx context.Context) ([]*model.Book, error) {
 		return s.Search(ctx, v.Title, v.Author, searchLimit)
 	}
+}
+
+// startSSE sends the headers of an event stream.
+func startSSE(c *echo.Context) (http.ResponseWriter, error) {
+	w := c.Response()
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusOK)
+	return w, http.NewResponseController(w).Flush()
 }
 
 // sseEvent writes a rendered component as one SSE event; every line of the

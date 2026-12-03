@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -129,6 +130,58 @@ func (db *DB) GetBook(ctx context.Context, id int64, userID uuid.UUID) (*model.B
 	}
 	b.SplitCredits()
 	return b, nil
+}
+
+// GetBookIDByISBN finds the book with either ISBN (empty ones are ignored);
+// sql.ErrNoRows if there is none.
+func (db *DB) GetBookIDByISBN(ctx context.Context, isbn10, isbn13 string) (int64, error) {
+	var id int64
+	err := db.NewSelect().Model((*model.Book)(nil)).Column("id").
+		WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
+			if isbn10 != "" {
+				q = q.WhereOr("isbn10 = ?", isbn10)
+			}
+			if isbn13 != "" {
+				q = q.WhereOr("isbn13 = ?", isbn13)
+			}
+			return q.WhereOr("0") // no ISBN matches nothing
+		}).
+		Limit(1).Scan(ctx, &id)
+	return id, err
+}
+
+// GetBookIDByTitleAuthors finds a book without an ISBN that has this title
+// and exactly these authors, ignoring case; sql.ErrNoRows if there is none.
+func (db *DB) GetBookIDByTitleAuthors(ctx context.Context, title string, authors []string) (int64, error) {
+	var books []*model.Book
+	err := db.NewSelect().Model(&books).
+		Where("isbn10 IS NULL AND isbn13 IS NULL").
+		Where("title = ? COLLATE NOCASE", title).
+		Relation("Credits", creditOrder).Relation("Credits.Person").
+		Scan(ctx)
+	if err != nil {
+		return 0, err
+	}
+	key := func(names []string) []string {
+		out := make([]string, len(names))
+		for i, n := range names {
+			out[i] = strings.ToLower(n)
+		}
+		slices.Sort(out)
+		return out
+	}
+	want := key(authors)
+	for _, b := range books {
+		b.SplitCredits()
+		got := make([]string, len(b.Authors))
+		for i, p := range b.Authors {
+			got[i] = p.Name
+		}
+		if slices.Equal(key(got), want) {
+			return b.ID, nil
+		}
+	}
+	return 0, sql.ErrNoRows
 }
 
 func (db *DB) InsertBook(ctx context.Context, book *model.Book) error {

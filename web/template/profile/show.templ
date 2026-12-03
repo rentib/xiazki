@@ -55,6 +55,7 @@ templ Show(data Data) {
 			if !data.SSO && data.User.Password != "" {
 				@ChangePasswordForm(data)
 			}
+			@ImportCard(nil)
 		</div>
 	}
 }

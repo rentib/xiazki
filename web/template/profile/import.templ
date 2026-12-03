@@ -1,0 +1,215 @@
+package profile
+
+import (
+	"strconv"
+
+	c "xiazki/web/template/components"
+)
+
+// ImportOutcome is what importing one CSV row did.
+type ImportOutcome string
+
+const (
+	ImportAdded      ImportOutcome = "added"      // new book
+	ImportExisting   ImportOutcome = "existing"   // book was already in the library
+	ImportNotFound   ImportOutcome = "not_found"  // no source knows the ISBN, the file lacks details
+	ImportIncomplete ImportOutcome = "incomplete" // sources lack a title or author
+	ImportInvalid    ImportOutcome = "invalid"    // the row itself is wrong
+	ImportFailed     ImportOutcome = "failed"
+)
+
+// ImportResult is the outcome of one CSV row.
+type ImportResult struct {
+	Line    int
+	ISBN    string
+	Title   string
+	BookID  int64 // 0 when no book was added or found
+	Outcome ImportOutcome
+	Msg     string // why the row failed, or a warning about an imported one
+}
+
+// ImportLevel says how well a row went.
+type ImportLevel int
+
+const (
+	ImportOK    ImportLevel = iota // imported as is
+	ImportWarn                     // imported, but with a caveat in Msg
+	ImportError                    // not imported
+)
+
+func (r ImportResult) Level() ImportLevel {
+	switch r.Outcome {
+	case ImportAdded, ImportExisting:
+		if r.Msg != "" {
+			return ImportWarn
+		}
+		return ImportOK
+	default:
+		return ImportError
+	}
+}
+
+var outcomeLabel = map[ImportOutcome]string{
+	ImportAdded:      "added",
+	ImportExisting:   "already in library",
+	ImportNotFound:   "not found",
+	ImportIncomplete: "incomplete metadata",
+	ImportInvalid:    "invalid",
+	ImportFailed:     "error",
+}
+
+// Full class names, so Tailwind finds them.
+var levelText = map[ImportLevel]string{
+	ImportOK:    "text-green",
+	ImportWarn:  "text-orange",
+	ImportError: "text-red",
+}
+
+var levelDot = map[ImportLevel]string{
+	ImportOK:    "bg-green",
+	ImportWarn:  "bg-orange",
+	ImportError: "bg-red",
+}
+
+const importExample = `isbn,title,authors,start_date,finish_date,drop_date,to_read
+9780441172719,,,2023-01-02,2023-01-15,,
+9780593099322,,,2024-03-01,,,
+9780765326355,,,,,,true
+,My Grandma's Recipes,Jane Doe,2021-06-01,,2021-07-01,`
+
+// ImportCard uploads a CSV of reading history; errors lists why the last
+// upload was rejected.
+templ ImportCard(errors []string) {
+	<div id="import" class={ c.Card + " space-y-4" }>
+		<div class="space-y-1">
+			<h3 class="font-medium">Import reading history</h3>
+			<p class="text-foreground3 text-sm">
+				Add books and reading dates from a CSV file. Books are looked up by ISBN.
+			</p>
+		</div>
+		<details class="text-foreground2 group text-sm">
+			<summary class="text-blue cursor-pointer select-none hover:underline">CSV format</summary>
+			<div class="mt-2 space-y-2">
+				<p>
+					A header row names the columns, in any order; others are ignored.
+					<code>isbn</code> is looked up like autofill does, and any add-book field you fill in
+					(<code>title</code>, <code>authors</code>, <code>tags</code>, <code>publisher</code>,
+					<code>page_count</code>, …) takes priority. Without an ISBN,
+					<code>title</code> and <code>authors</code> are needed.
+				</p>
+				<p>
+					Dates are <code>YYYY-MM-DD</code>: <code>start_date</code> alone means reading,
+					<code>finish_date</code> or <code>drop_date</code> means finished or dropped.
+					<code>to_read</code> (<code>true</code>/<code>false</code>, <code>yes</code>/<code>no</code>,
+					<code>1</code>/<code>0</code>) puts the book on your to-read shelf.
+				</p>
+				<pre class="bg-background overflow-x-auto rounded-md p-2 text-xs">{ importExample }</pre>
+			</div>
+		</details>
+		<form class="space-y-4" hx-post="/profile/import" hx-encoding="multipart/form-data" hx-target="#import" hx-swap="outerHTML">
+			<input class={ c.Field } type="file" name="file" accept=".csv,text/csv" required/>
+			if len(errors) > 0 {
+				<ul class="text-red max-h-48 list-inside list-disc overflow-y-auto text-sm">
+					for _, e := range errors {
+						<li>{ e }</li>
+					}
+				</ul>
+			}
+			<button type="submit" class={ c.Btn("blue") + " w-full" }>Import</button>
+		</form>
+	</div>
+}
+
+// ImportResults streams the per-row results of an accepted upload. Rows
+// arrive out of order; their CSS order keeps them in file order.
+templ ImportResults(token string, rows int) {
+	<div id="import" class={ c.Card + " space-y-4" } hx-ext="sse" sse-connect={ "/profile/import/" + token + "/sse" } sse-close="close">
+		<div class="space-y-2">
+			<div class="flex items-baseline justify-between gap-4">
+				<h3 class="font-medium">Importing { strconv.Itoa(rows) } books</h3>
+				@importProgress(0, rows, false)
+			</div>
+			<div class="bg-background2 h-1.5 overflow-hidden rounded-full">
+				@importBar(0, rows, false)
+			</div>
+		</div>
+		<ul class="divide-background2 flex max-h-96 flex-col divide-y overflow-y-auto text-sm" sse-swap="row" hx-swap="beforeend"></ul>
+		<div sse-swap="close" hx-swap="outerHTML"></div>
+	</div>
+}
+
+// importProgress counts the rows done; each row swaps it, and importBar,
+// out of band.
+templ importProgress(done, total int, oob bool) {
+	<span
+		id="import-progress"
+		class="text-foreground3 text-sm tabular-nums"
+		if oob {
+			hx-swap-oob="true"
+		}
+	>
+		{ strconv.Itoa(done) } / { strconv.Itoa(total) }
+	</span>
+}
+
+templ importBar(done, total int, oob bool) {
+	<div
+		id="import-bar"
+		if oob {
+			hx-swap-oob="true"
+		}
+		class="bg-blue h-full rounded-full transition-[width]"
+		style={ "width: " + strconv.Itoa(done*100/max(total, 1)) + "%" }
+	></div>
+}
+
+// ImportRow is one row's result, with the progress so far swapped out of band.
+templ ImportRow(r ImportResult, done, total int) {
+	{{ level := r.Level() }}
+	<li class="flex items-start gap-3 py-2" style={ "order: " + strconv.Itoa(r.Line) }>
+		<span class={ "mt-1.5 size-2 shrink-0 rounded-full " + levelDot[level] }></span>
+		<div class="min-w-0 flex-1">
+			<div class="flex items-baseline justify-between gap-3">
+				<span class="min-w-0 truncate">
+					if r.Title != "" {
+						{ r.Title }
+					} else {
+						{ r.ISBN }
+					}
+				</span>
+				<span class={ "shrink-0 text-xs " + levelText[level] }>{ outcomeLabel[r.Outcome] }</span>
+			</div>
+			<div class="text-foreground3 text-xs">
+				line { strconv.Itoa(r.Line) }
+				if r.Title != "" && r.ISBN != "" {
+					· { r.ISBN }
+				}
+			</div>
+			if r.Msg != "" {
+				<div class={ "text-xs " + levelText[level] }>{ r.Msg }</div>
+			}
+		</div>
+	</li>
+	@importProgress(done, total, true)
+	@importBar(done, total, true)
+}
+
+// ImportDone sums up the import once every row is done.
+templ ImportDone(counts map[ImportLevel]int) {
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<p class="flex flex-wrap gap-x-3 text-sm">
+			@importCount(counts[ImportOK], "imported", ImportOK)
+			@importCount(counts[ImportWarn], "with warnings", ImportWarn)
+			@importCount(counts[ImportError], "failed", ImportError)
+		</p>
+		<button type="button" class={ c.Outline("blue") } hx-get="/profile/import" hx-target="#import" hx-swap="outerHTML">
+			Import another file
+		</button>
+	</div>
+}
+
+templ importCount(n int, label string, level ImportLevel) {
+	if n > 0 {
+		<span class={ levelText[level] }>{ strconv.Itoa(n) } { label }</span>
+	}
+}
