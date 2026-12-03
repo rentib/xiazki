@@ -2,7 +2,7 @@
 
 # ---- build: generated code and CSS are committed, static files embedded.
 # Pure-Go SQLite (modernc) via sqliteshim, so CGO is off ----
-FROM golang:1.26-alpine AS build
+FROM golang:1.27.4-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

@@ -63,7 +63,7 @@ Register
 ![Register](./screenshots/register.png "Register")
 
 ## Building
-- go 1.26
+- go 1.27
 
 ```sh
 make xiazki # or: go build ./cmd/xiazki
@@ -122,7 +122,7 @@ identity_providers:
 ```
 
 ## Developing
-- go 1.26
+- go 1.27
 - node/npm
 
 [templ](https://templ.guide) and [air](https://github.com/air-verse/air) are
