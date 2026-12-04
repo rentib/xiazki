@@ -54,22 +54,30 @@ func fields(b *model.Book) map[string]string {
 
 templ AutofillModal(data Data) {
 	@c.ModalCard("Autofill Book Information") {
-		<form class="space-y-4" hx-get="/add_book/autofill" hx-target="#modal">
-			@c.Input("isbn", "ISBN", "Enter ISBN-10 or ISBN-13", "text", data.Errors, data.Values.ISBN)
+		<form class="space-y-4 [&_input]:h-11" hx-get="/add_book/autofill" hx-target="#modal">
+			<div>
+				<label for="form-field-isbn" class="block text-sm font-medium">ISBN</label>
+				<div class="mt-1 flex gap-2">
+					<input id="form-field-isbn" name="isbn" type="text" value={ data.Values.ISBN } placeholder="ISBN-10 or ISBN-13" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" class={ c.Field + " min-w-0 flex-1" }/>
+					// Shown by app.js when the browser can read EAN-13 barcodes.
+					<button type="button" class={ c.Outline("gray") + " hidden min-h-11 shrink-0 px-3" } data-scan-isbn aria-label="Scan ISBN barcode" title="Scan ISBN barcode">
+						@scanIcon()
+					</button>
+				</div>
+				if data.Errors["isbn"] != "" {
+					<p class="text-red mt-1 text-sm">{ data.Errors["isbn"] }</p>
+				}
+			</div>
 			<p class="text-foreground2 text-sm">or, without an ISBN, search by</p>
 			@c.Input("title", "Title", "", "text", data.Errors, data.Values.Title)
 			@c.Input("author", "Author", "", "text", data.Errors, data.Values.Author)
 			<div class="hidden space-y-2" data-scanner>
 				<video class="bg-gray w-full rounded-md" playsinline muted></video>
-				<button type="button" class={ c.Btn("gray") + " w-full" } data-scan-cancel>Stop scanning</button>
+				<button type="button" class={ c.Btn("gray") + " min-h-11 w-full" } data-scan-cancel>Stop scanning</button>
 			</div>
 			<div class="flex justify-end gap-2">
-				<button type="button" class={ c.Btn("gray") } data-close-modal>Cancel</button>
-				<button type="submit" class={ c.Btn("blue") }>Autofill</button>
-				// Shown by app.js when the browser can read EAN-13 barcodes.
-				<button type="button" class={ c.Btn("yellow") + " hidden px-2" } data-scan-isbn aria-label="Scan ISBN barcode" title="Scan ISBN barcode">
-					@scanIcon()
-				</button>
+				<button type="button" class={ c.Btn("gray") + " min-h-11" } data-close-modal>Cancel</button>
+				<button type="submit" class={ c.Btn("blue") + " min-h-11" }>Autofill</button>
 			</div>
 		</form>
 	}
