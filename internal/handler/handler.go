@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"xiazki/internal/covers"
 	"xiazki/internal/database"
@@ -129,6 +130,16 @@ func bind(c *echo.Context, v any) error {
 	return nil
 }
 
+// statusText is http.StatusText in sentence case ("Not found"), matching
+// the app's own messages.
+func statusText(code int) string {
+	s := http.StatusText(code)
+	if len(s) < 2 {
+		return s
+	}
+	return s[:1] + strings.ToLower(s[1:])
+}
+
 // ErrorHandler maps errors to responses: sql.ErrNoRows is 404, echo.HTTPError
 // keeps its code and message, anything else is a logged 500 with no details.
 // htmx requests get the plain message; page loads get an error page.
@@ -140,12 +151,12 @@ func ErrorHandler(c *echo.Context, err error) {
 	var he *echo.HTTPError
 	switch {
 	case errors.As(err, &he):
-		code, msg = he.Code, cmp.Or(he.Message, http.StatusText(he.Code))
+		code, msg = he.Code, cmp.Or(he.Message, statusText(he.Code))
 	case errors.Is(err, sql.ErrNoRows):
 		code, msg = http.StatusNotFound, "Not found"
 	case echo.StatusCode(err) != 0: // echo's sentinel errors (ErrNotFound, CSRF, rate limit, ...)
 		code = echo.StatusCode(err)
-		msg = http.StatusText(code)
+		msg = statusText(code)
 	}
 	if c.Request().Method == http.MethodHead {
 		err = c.NoContent(code)
