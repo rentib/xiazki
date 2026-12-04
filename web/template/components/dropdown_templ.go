@@ -118,7 +118,7 @@ func Dropdown(name, label string, options []string, current string) templ.Compon
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" class=\"bg-background border-gray hover:bg-background1 focus-visible:ring-blue-light flex w-full items-center justify-between rounded-md border px-3 py-2 focus:outline-none focus-visible:ring-2\"><span data-dropdown-label>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 7, "\" class=\"bg-background border-gray hover:bg-background1 focus-visible:ring-blue-light flex min-h-11 w-full cursor-pointer items-center justify-between rounded-md border px-3 py-2 focus:outline-none focus-visible:ring-2\"><span data-dropdown-label>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -175,7 +175,7 @@ func Dropdown(name, label string, options []string, current string) templ.Compon
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" class=\"hover:bg-background2 focus-visible:bg-background2 group flex w-full items-center justify-between rounded px-3 py-1.5 text-left focus:outline-none aria-selected:font-semibold\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 12, "\" class=\"hover:bg-background2 focus-visible:bg-background2 group flex min-h-11 w-full cursor-pointer items-center justify-between rounded px-3 text-left focus:outline-none aria-selected:font-semibold\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

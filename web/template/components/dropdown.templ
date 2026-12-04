@@ -25,7 +25,7 @@ templ Dropdown(name, label string, options []string, current string) {
 			data-toggle={ id }
 			aria-haspopup="listbox"
 			aria-labelledby={ id + "-label" }
-			class="bg-background border-gray hover:bg-background1 focus-visible:ring-blue-light flex w-full items-center justify-between rounded-md border px-3 py-2 focus:outline-none focus-visible:ring-2"
+			class="bg-background border-gray hover:bg-background1 focus-visible:ring-blue-light flex min-h-11 w-full cursor-pointer items-center justify-between rounded-md border px-3 py-2 focus:outline-none focus-visible:ring-2"
 		>
 			<span data-dropdown-label>{ title(current) }</span>
 			<svg class="text-gray h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -44,7 +44,7 @@ templ Dropdown(name, label string, options []string, current string) {
 						role="option"
 						data-value={ o }
 						aria-selected={ strconv.FormatBool(o == current) }
-						class="hover:bg-background2 focus-visible:bg-background2 group flex w-full items-center justify-between rounded px-3 py-1.5 text-left focus:outline-none aria-selected:font-semibold"
+						class="hover:bg-background2 focus-visible:bg-background2 group flex min-h-11 w-full cursor-pointer items-center justify-between rounded px-3 text-left focus:outline-none aria-selected:font-semibold"
 					>
 						{ title(o) }
 						<span class="text-blue-light invisible group-aria-selected:visible">✓</span>
