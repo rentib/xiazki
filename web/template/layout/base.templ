@@ -87,18 +87,11 @@ templ Base(Title string) {
 	</html>
 }
 
+// profile links to the profile page (which holds Admin and Sign out).
 templ profile(user *model.User) {
-	{{ item := "text-card-foreground hover:bg-background block px-4 py-2" }}
-	<div class="relative">
-		<button data-toggle="profile-menu" class="bg-background0 text-foreground0 hover:bg-background2 flex h-8 w-8 items-center justify-center rounded-full font-semibold">
+	<a href="/profile" aria-label="Profile" class="group flex h-11 w-11 items-center justify-center">
+		<span class="bg-background0 text-foreground0 group-hover:bg-background2 flex h-8 w-8 items-center justify-center rounded-full font-semibold">
 			{ initial(user.Username) }
-		</button>
-		<div id="profile-menu" class="bg-card border-gray absolute right-0 z-50 mt-2 hidden w-40 rounded-md border py-1 shadow-lg">
-			<a class={ item } href="/profile">Profile</a>
-			if user.IsAdmin() {
-				<a class={ item } href="/admin">Admin</a>
-			}
-			<a class={ item + " border-t" } hx-post="/logout">Sign out</a>
-		</div>
-	</div>
+		</span>
+	</a>
 }

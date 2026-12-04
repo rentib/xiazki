@@ -44,9 +44,17 @@ type Data struct {
 templ Show(data Data) {
 	@layout.Base("Profile") {
 		<div class="mx-auto w-full max-w-lg space-y-6 p-4">
-			<div class={ c.Card }>
-				<h3 class="font-medium">{ data.User.Username }</h3>
-				<p class="text-foreground3 text-sm">Joined { data.User.CreatedAt.Format("Jan 2006") }</p>
+			<div class={ c.Card + " flex flex-wrap items-center justify-between gap-4" }>
+				<div>
+					<h3 class="font-medium">{ data.User.Username }</h3>
+					<p class="text-foreground3 text-sm">Joined { data.User.CreatedAt.Format("Jan 2006") }</p>
+				</div>
+				<div class="flex gap-2">
+					if data.User.IsAdmin() {
+						<a href="/admin" class={ c.Outline("blue") + " flex min-h-11 items-center" }>Admin</a>
+					}
+					<button type="button" hx-post="/logout" class={ c.Outline("red") + " min-h-11" }>Sign out</button>
+				</div>
 			</div>
 			<form class={ c.Card + " grid gap-4 sm:grid-cols-2" } hx-post="/user/theme" hx-trigger="change">
 				@c.Dropdown("palette", "Palette", model.Palettes, data.User.Palette)
