@@ -67,11 +67,11 @@ templ Base(Title string) {
 			if user := User(ctx); user != nil {
 				<nav class="bg-background1 text-foreground1 border-b shadow-sm">
 					<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-						<div class="flex h-16 items-center justify-between">
-							<a href="/books" class="hover:text-foreground2 text-xl font-bold">xiazki</a>
-							<div class="flex items-center space-x-4">
-								<a href="/books" class="hover:underline">Books</a>
-								<a href="/add_book" class="hover:underline">Add Book</a>
+						<div class="flex h-14 items-center justify-between">
+							<a href="/books" class="hover:text-foreground2 flex h-11 items-center text-xl font-bold">xiazki</a>
+							<div class="flex items-center gap-2">
+								<a href="/books" class="flex h-11 items-center px-2 hover:underline">Books</a>
+								<a href="/add_book" class="flex h-11 items-center px-2 hover:underline">Add Book</a>
 								@profile(user)
 							</div>
 						</div>
