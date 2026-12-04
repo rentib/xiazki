@@ -19,40 +19,41 @@ type Data struct {
 templ Show(data Data) {
 	{{ b := &data.Book }}
 	@layout.Base(b.Title) {
-		<div class="md:flex md:items-start">
-			<div class="flex justify-center p-4 md:w-1/3 md:p-8">
-				<img src={ b.CoverSrc() } alt={ b.Title } class="h-80 w-52 rounded-lg object-cover shadow-md md:h-96 md:w-64"/>
+		// Areas: phones stack everything; tablets put title/details beside the
+		// cover with actions and rating full width below; laptops add a third
+		// column holding actions above the rating card.
+		<div
+			class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 p-4 [grid-template-areas:'cover'_'title'_'actions'_'details'_'rating'] sm:grid-cols-[13rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr_auto_auto] sm:gap-x-8 sm:gap-y-6 sm:p-8 sm:[grid-template-areas:'cover_title'_'cover_details'_'actions_actions'_'rating_rating'] md:grid-cols-[14rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-y-4 lg:[grid-template-areas:'cover_title_actions'_'cover_details_rating']"
+		>
+			<div class="flex justify-center [grid-area:cover]">
+				<img src={ b.CoverSrc() } alt={ b.Title } class="max-h-80 w-auto max-w-full rounded-lg shadow-md sm:max-h-none"/>
 			</div>
-			<div class="flex flex-col gap-6 p-4 md:w-2/3 md:flex-row md:p-8">
-				<div class="flex-1">
-					<h1 class="wrap-break-word mb-4 text-2xl font-bold md:text-3xl">{ b.Title }</h1>
-					@row("Authors") {
-						<div class="flex flex-wrap gap-2">
-							for _, a := range b.Authors {
-								<a href={ templ.SafeURL(c.U("/person/", a.ID)) } class="hover:opacity-80">
-									@c.Pill(a.Name)
-								</a>
-							}
-						</div>
-					}
-					@meta("Publisher", b.Publisher)
-					@meta("ISBN", cmp.Or(b.ISBN13, b.ISBN10))
-					@meta("Pages", num(b.PageCount))
-					@meta("Published", b.PublishDateDisplay())
-					@meta("Series", series(b))
-					@meta("Language", b.Language)
-				</div>
-				<div class="md:w-80">
-					@actions(b)
-					<div id="review-section" class="border-gray rounded-lg border p-6" hx-get={ c.U("/book/", b.ID, "/stats") } hx-trigger="load">
-						<div class="flex justify-center p-4">
-							@c.Spinner()
-						</div>
+			<h1 class="wrap-break-word text-2xl font-bold [grid-area:title] sm:text-3xl">{ b.Title }</h1>
+			@actions(b)
+			<dl class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-3 [grid-area:details]">
+				@row("Authors") {
+					<div class="flex flex-wrap gap-2">
+						for _, a := range b.Authors {
+							<a href={ templ.SafeURL(c.U("/person/", a.ID)) } class="hover:opacity-80">
+								@c.Pill(a.Name)
+							</a>
+						}
 					</div>
+				}
+				@meta("Publisher", b.Publisher)
+				@meta("ISBN", cmp.Or(b.ISBN13, b.ISBN10))
+				@meta("Pages", num(b.PageCount))
+				@meta("Published", b.PublishDateDisplay())
+				@meta("Series", series(b))
+				@meta("Language", b.Language)
+			</dl>
+			<div id="review-section" class="rounded-lg border p-6 [grid-area:rating]" hx-get={ c.U("/book/", b.ID, "/stats") } hx-trigger="load">
+				<div class="flex justify-center p-4">
+					@c.Spinner()
 				</div>
 			</div>
 		</div>
-		<div class="border-gray space-y-6 border-t p-8">
+		<div class="space-y-6 border-t p-4 md:p-8">
 			if b.Summary != "" {
 				<div>
 					@c.Heading("Summary")
@@ -80,7 +81,7 @@ templ Show(data Data) {
 			}
 		</div>
 		if len(b.Events) > 0 {
-			<div class="border-gray border-t p-8">
+			<div class="border-t p-4 md:p-8">
 				<h2 class="mb-6 text-2xl font-semibold">Events</h2>
 				for _, e := range b.Events {
 					<div class="bg-card text-card-foreground mb-4 flex items-center justify-between rounded-lg px-4 py-2">
@@ -88,7 +89,9 @@ templ Show(data Data) {
 							<span class="font-semibold capitalize">{ e.Type }</span>
 							<span class="ml-2">{ e.Date.Format("January 2, 2006") }</span>
 						</div>
-						<button class={ c.Outline("red") } hx-delete={ c.U("/event/", e.ID) } hx-confirm="Delete this event?">󰆴</button>
+						<button class={ c.Outline("red") + " flex h-11 w-11 items-center justify-center p-0!" } aria-label="Delete event" hx-delete={ c.U("/event/", e.ID) } hx-confirm="Delete this event?">
+							@c.IconTrash()
+						</button>
 					</div>
 				}
 			</div>
@@ -111,12 +114,10 @@ func series(b *model.Book) string {
 }
 
 templ row(name string) {
-	<div class="mb-4 flex">
-		<h2 class="text-foreground3 w-24 shrink-0 text-sm font-semibold uppercase tracking-wide md:w-32">{ name }:</h2>
-		<div class="ml-4">
-			{ children... }
-		</div>
-	</div>
+	<dt class="text-foreground3 text-xs font-semibold uppercase tracking-wide">{ name }</dt>
+	<dd class="min-w-0 break-words">
+		{ children... }
+	</dd>
 }
 
 // meta is a label: value row, skipped when the value is empty.
@@ -139,15 +140,33 @@ templ names(title string, people []*model.Person) {
 	}
 }
 
+// actions is a row of equal-width buttons (one grid cell each).
 templ actions(b *model.Book) {
-	<div class="mb-4 flex justify-end gap-2">
-		<a class={ c.Outline("green") } href={ templ.SafeURL(c.U("/book/", b.ID, "/edit")) }> Edit</a>
-		<button class={ c.Outline("blue") } hx-get={ c.U("/book/", b.ID, "/add_event") } hx-target="#modal"> Add Event</button>
+	<div class="grid auto-cols-fr grid-flow-col gap-2 [grid-area:actions]">
+		<div class="@container">
+			<button class={ c.Action("blue") } title="Add event" hx-get={ c.U("/book/", b.ID, "/add_event") } hx-target="#modal">
+				@c.IconPlus()
+				<span class={ c.ActionLabel }>Add Event</span>
+			</button>
+		</div>
 		if len(b.Events) == 0 {
-			@ToReadButton(b.ID, b.IsToRead())
+			<div class="@container">
+				@ToReadButton(b.ID, b.IsToRead())
+			</div>
 		}
+		<div class="@container">
+			<a class={ c.ActionOutline("green") } title="Edit book" href={ templ.SafeURL(c.U("/book/", b.ID, "/edit")) }>
+				@c.IconPencil()
+				<span class={ c.ActionLabel }>Edit</span>
+			</a>
+		</div>
 		if u := layout.User(ctx); u != nil && u.IsAdmin() {
-			<button class={ c.Outline("red") } hx-delete={ c.U("/book/", b.ID) } hx-confirm="Are you sure you want to delete this book?">󰆴 Delete</button>
+			<div class="@container">
+				<button class={ c.ActionOutline("red") } title="Delete book" hx-delete={ c.U("/book/", b.ID) } hx-confirm="Are you sure you want to delete this book?">
+					@c.IconTrash()
+					<span class={ c.ActionLabel }>Delete</span>
+				</button>
+			</div>
 		}
 	</div>
 }
@@ -155,9 +174,15 @@ templ actions(b *model.Book) {
 // ToReadButton toggles the book on the user's to-read shelf.
 templ ToReadButton(id int64, on bool) {
 	if on {
-		<button class={ c.Outline("onshelf") } title="Remove from your to-read shelf" hx-delete={ c.U("/book/", id, "/to_read") } hx-swap="outerHTML">󰃀 On shelf</button>
+		<button class={ c.ActionOutline("onshelf") } title="Remove from your to-read shelf" hx-delete={ c.U("/book/", id, "/to_read") } hx-swap="outerHTML">
+			@c.IconBookmark(true)
+			<span class={ c.ActionLabel }>On shelf</span>
+		</button>
 	} else {
-		<button class={ c.Outline("yellow") } title="Add to your to-read shelf" hx-post={ c.U("/book/", id, "/to_read") } hx-swap="outerHTML">󰃃 To read</button>
+		<button class={ c.ActionOutline("yellow") } title="Add to your to-read shelf" hx-post={ c.U("/book/", id, "/to_read") } hx-swap="outerHTML">
+			@c.IconBookmark(false)
+			<span class={ c.ActionLabel }>To read</span>
+		</button>
 	}
 }
 
@@ -165,25 +190,31 @@ templ Stats(bookID int64, s model.ReviewStats) {
 	{{ link := "font-medium hover:underline" }}
 	{{ op := templ.SafeURL(c.U("/book/", bookID, "/reviews")) }}
 	<div class="text-center">
-		<div class="mb-3 flex items-center justify-center gap-2 text-2xl font-bold">
-			<span class="text-yellow text-3xl">★</span>
-			{ fmt.Sprintf("%.1f", s.AverageRating) }
-			<span class="text-gray text-lg font-normal">/ 10</span>
-		</div>
+		if s.RatingsCount == 0 {
+			<div class="text-foreground3 mb-3 text-lg">No ratings yet</div>
+		} else {
+			<div class="mb-3 flex items-center justify-center gap-2 text-2xl font-bold">
+				@c.IconStar("text-yellow h-7 w-7")
+				{ fmt.Sprintf("%.1f", s.AverageRating) }
+				<span class="text-gray text-lg font-normal">/ 10</span>
+			</div>
+		}
 		<div class="text-foreground3 mb-6 text-sm">
 			<a class={ link } href={ op }>{ s.OpinionsCount } Reviews</a>
 			<span class="text-foreground4 mx-4">·</span>
 			<a class={ link } href={ op }>{ s.RatingsCount } Ratings</a>
 		</div>
-		<h3 class="border-gray mb-4 border-t pt-6 text-lg font-semibold">Your Rating</h3>
-		<div class="group flex flex-row-reverse justify-center text-2xl">
+		<h3 class="mb-4 border-t pt-6 text-lg font-semibold">Your Rating</h3>
+		<div class="group flex flex-row-reverse justify-center">
 			for i := 10; i >= 1; i-- {
 				<div
-					class={ "peer hover:text-yellow peer-hover:text-yellow group-hover:text-gray cursor-pointer px-0.5", templ.KV("text-yellow", i <= int(s.UserRating)), templ.KV("text-gray", i > int(s.UserRating)) }
+					class={ "peer hover:text-yellow peer-hover:text-yellow group-hover:text-gray flex h-11 max-w-10 flex-1 cursor-pointer items-center justify-center", templ.KV("text-yellow", i <= int(s.UserRating)), templ.KV("text-gray", i > int(s.UserRating)) }
 					hx-post={ c.U("/book/", bookID, "/rate") }
 					hx-vals={ templ.JSONString(map[string]int{"rating": i}) }
 					hx-target="#review-section"
-				>★</div>
+				>
+					@c.IconStar("aspect-square w-full max-w-9")
+				</div>
 			}
 		</div>
 	</div>
