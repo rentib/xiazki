@@ -55,7 +55,7 @@ var EventColor = map[model.EventType]string{
 }
 
 const (
-	Card  = "bg-card text-card-foreground border-gray rounded-md border p-6"
+	Card  = "bg-card text-card-foreground rounded-md border p-6"
 	Field = "bg-background border-gray focus:border-blue-light focus:ring-blue-light block w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2"
 )
 
