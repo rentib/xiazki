@@ -17,6 +17,20 @@ func Btn(c string) string { return btn + solid[c] }
 // Outline is an outlined button class for color c.
 func Outline(c string) string { return btn + "border " + outline[c] }
 
+// action is a toolbar button for an equal-width cell wrapped in @container.
+// Phones show only the icon (wrap the label in ActionLabel). From sm up the
+// label shows: below the icon when the cell is narrow, beside it from 7.5rem.
+const action = "flex h-full min-h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md px-2 text-sm leading-tight transition-colors duration-200 focus:outline-none focus:ring-2 sm:min-h-14 sm:flex-col sm:gap-1 sm:px-1 sm:text-xs @min-[7.5rem]:min-h-11 @min-[7.5rem]:flex-row @min-[7.5rem]:gap-2 @min-[7.5rem]:px-2 @min-[7.5rem]:text-sm "
+
+// ActionLabel hides an Action's label on phones (kept for screen readers).
+const ActionLabel = "sr-only sm:not-sr-only"
+
+// Action is a solid toolbar button class for color c.
+func Action(c string) string { return action + solid[c] }
+
+// ActionOutline is an outlined toolbar button class for color c.
+func ActionOutline(c string) string { return action + "border " + outline[c] }
+
 var solid = map[string]string{
 	"blue":   "bg-blue text-background hover:bg-blue-light focus:ring-blue-light",
 	"green":  "bg-green text-background hover:bg-green-light focus:ring-green-light",
@@ -44,3 +58,10 @@ const (
 	Card  = "bg-card text-card-foreground border-gray rounded-md border p-6"
 	Field = "bg-background border-gray focus:border-blue-light focus:ring-blue-light block w-full rounded-md border px-3 py-2 focus:outline-none focus:ring-2"
 )
+
+func bookmarkFill(on bool) string {
+	if on {
+		return "currentColor"
+	}
+	return "none"
+}
