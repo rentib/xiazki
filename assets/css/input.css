@@ -6,6 +6,29 @@ form:has(input[name="status"]:checked:not([value=""])) [data-filter-dot] {
   display: block;
 }
 
+/* Review rating picker (reviews page): stars up to the checked one are
+   filled; with a mouse, hovering previews up to the hovered star instead. */
+.star-input label {
+  color: var(--gray);
+}
+.star-input label:has(input:checked),
+.star-input label:has(~ label input:checked) {
+  color: var(--yellow);
+}
+.star-input label:has(input:focus-visible) {
+  outline: 2px solid var(--blue-light);
+  border-radius: 0.25rem;
+}
+@media (hover: hover) {
+  .star-input:has(input:hover) label {
+    color: var(--gray);
+  }
+  .star-input:has(input:hover) label:has(input:hover),
+  .star-input:has(input:hover) label:has(~ label input:hover) {
+    color: var(--yellow-light);
+  }
+}
+
 /* Tailwind v4 borders default to currentColor; use a soft theme color. */
 @layer base {
   *,

@@ -54,6 +54,13 @@
     closeModal();
   });
 
+  // Charts (go-echarts, width 100%) follow their container on resize/rotate.
+  window.addEventListener("resize", () => {
+    document
+      .querySelectorAll("[_echarts_instance_]")
+      .forEach((el) => window.echarts?.getInstanceByDom(el)?.resize());
+  });
+
   // Dropdowns (components.Dropdown): picking an option sets the hidden
   // input and fires "change" on it; the click handler above closes the list.
   document.addEventListener("click", (e) => {

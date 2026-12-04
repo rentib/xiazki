@@ -18,86 +18,103 @@ type Data struct {
 }
 
 templ Show(data Data) {
-	@layout.Base("Opinions") {
-		<div class="mx-auto max-w-3xl">
-			@Title(data)
-			@Stats(data.Stats)
+	@layout.Base("Reviews") {
+		<div class="mx-auto max-w-3xl space-y-8 px-4 sm:px-0">
+			@Header(data)
 			@UserReview(data.UserReview)
 			@OtherReviews(data.OtherReviews)
 		</div>
 	}
 }
 
-templ Title(data Data) {
-	<div class="mb-8 flex items-center gap-6">
-		<div class="text-foreground3">Reviews of</div>
-		<div>
-			<h1 class="text-4xl font-bold">{ data.Book.Title }</h1>
-			@c.People(data.Book.Authors, "text-lg")
+// Header: cover beside the title, average rating and ratings distribution
+// (phones put the stats full width under the cover/title row).
+templ Header(data Data) {
+	{{ href := templ.SafeURL(c.U("/book/", data.Book.ID)) }}
+	{{ s := data.Stats }}
+	<div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-6 [grid-template-areas:'cover_title'_'stats_stats'] sm:grid-cols-[15rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:gap-x-8 sm:gap-y-4 sm:[grid-template-areas:'cover_title'_'cover_stats']">
+		// Fixed 2:3 frame; the cover is scaled to fit inside, never cropped.
+		<a href={ href } class="flex aspect-[2/3] min-h-0 w-28 items-center justify-center [grid-area:cover] sm:w-full">
+			<img src={ data.Book.CoverSrc() } alt={ "Cover of " + data.Book.Title } class="max-h-full max-w-full rounded-md shadow-md"/>
+		</a>
+		<div class="min-w-0 self-center [grid-area:title] sm:self-start">
+			<p class="text-foreground3 text-xs font-semibold uppercase tracking-wide">Reviews</p>
+			<h1 class="wrap-break-word text-2xl font-bold sm:text-3xl"><a href={ href } class="hover:underline">{ data.Book.Title }</a></h1>
+			@c.People(data.Book.Authors, "text-foreground2 hover:text-blue")
 		</div>
-		if data.Book.Cover != "" {
-			<img src={ data.Book.CoverSrc() } alt={ "Cover of " + data.Book.Title } class="h-32 w-24 rounded-md object-cover shadow-md"/>
-		}
-	</div>
-}
-
-templ rating(v any) {
-	<div class="flex items-end gap-1">
-		<span class="text-red text-3xl font-bold">★{ fmt.Sprint(v) }</span>
-		<span class="text-foreground2 text-xl">/ 10</span>
-	</div>
-}
-
-templ Stats(s *model.ReviewStats) {
-	<div class="flex flex-col items-center gap-6 md:flex-row">
-		<div class="bg-card text-card-foreground flex min-w-max flex-col gap-4 p-8 text-lg">
-			Average Rating
-			@rating(fmt.Sprintf("%.1f", s.AverageRating))
-			<span class="p-4">{ s.RatingsCount } ratings</span>
-			Your Rating
-			@rating(s.UserRating)
-		</div>
-		<div class="grow">
-			@charts.ToComponent(charts.RatingsBar(s))
-		</div>
-	</div>
-}
-
-templ UserReview(r *model.Review) {
-	<h2 class="mt-8 text-2xl font-semibold">Your Review</h2>
-	// FIXME: hover should cancel checked styles and make stars after the one hovered have gray background
-	<form hx-post={ c.U("/book/", r.BookID, "/review") } class="bg-card mt-4 space-y-6 rounded-lg p-6 shadow-md">
-		<div class="flex justify-center text-5xl">
-			for i := 1; i <= 10; i++ {
-				<label class="text-gray has-[input:checked]:text-yellow has-[input:hover]:text-yellow-light has-[~label>input:checked]:text-yellow has-[~label>input:hover]:text-yellow-light relative">
-					<input class="absolute inset-0 h-full w-full cursor-pointer opacity-0" type="radio" name="rating" value={ strconv.Itoa(i) } checked?={ r.Rating == int64(i) }/>
-					★
-				</label>
+		<div class="min-w-0 space-y-2 [grid-area:stats]">
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+				if s.RatingsCount == 0 {
+					<span class="text-foreground3 text-lg">No ratings yet</span>
+				} else {
+					<div class="flex items-center gap-1">
+						@c.IconStar("text-yellow h-7 w-7")
+						<span class="text-3xl font-bold">{ fmt.Sprintf("%.1f", s.AverageRating) }</span>
+						<span class="text-foreground3 text-xl">/ 10</span>
+					</div>
+					<span class="text-foreground3">· { plural(s.RatingsCount, "rating", "ratings") }</span>
+				}
+			</div>
+			if s.RatingsCount > 0 {
+				@charts.ToComponent(charts.RatingsBar(s))
 			}
 		</div>
-		@c.Input("opinion", "", "Write your review here...", "textarea", nil, r.Opinion)
-		<div class="flex justify-end">
-			<button type="submit" class={ c.Btn("blue") }>Submit Review</button>
-		</div>
-	</form>
+	</div>
+}
+
+func plural(n int64, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.FormatInt(n, 10) + " " + many
+}
+
+// UserReview: the rating picker is radio inputs styled by .star-input in
+// input.css (fill up to the checked star; on hover, preview up to the
+// hovered one instead).
+templ UserReview(r *model.Review) {
+	<section>
+		<h2 class="mb-4 text-2xl font-semibold">Your Review</h2>
+		<form hx-post={ c.U("/book/", r.BookID, "/review") } class="bg-card space-y-6 rounded-lg p-4 shadow-md sm:p-6">
+			<fieldset class="star-input flex min-w-0 justify-center">
+				<legend class="sr-only">Your rating</legend>
+				for i := 1; i <= 10; i++ {
+					<label class="relative flex h-11 max-w-12 flex-1 items-center justify-center">
+						<input class="absolute inset-0 h-full w-full cursor-pointer opacity-0" type="radio" name="rating" value={ strconv.Itoa(i) } checked?={ r.Rating == int64(i) } aria-label={ strconv.Itoa(i) + " of 10" }/>
+						@c.IconStar("pointer-events-none aspect-square w-full max-w-10")
+					</label>
+				}
+			</fieldset>
+			<textarea id="form-field-opinion" name="opinion" rows="5" placeholder="Write your review here..." aria-label="Your review" class={ c.Field }>{ r.Opinion }</textarea>
+			<div class="flex justify-end">
+				<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full sm:w-auto" }>Submit Review</button>
+			</div>
+		</form>
+	</section>
 }
 
 templ OtherReviews(reviews []*model.Review) {
 	if len(reviews) > 0 {
-		<h2 class="mb-4 mt-8 text-2xl font-semibold">Other Reviews</h2>
-		<div class="bg-card text-card-foreground divide-gray divide-y rounded-lg px-6 shadow-md">
-			for _, r := range reviews {
-				<div class="py-4">
-					<div class="mb-2 flex items-center justify-between text-sm">
-						<div class="flex items-center gap-2">
-							<span class="text-base font-semibold">{ r.User.Username }</span>
-							<span class="text-foreground3">{ r.CreatedAt.Format("02.01.2006") }</span>
+		<section>
+			<h2 class="mb-4 text-2xl font-semibold">Other Reviews</h2>
+			<div class="bg-card text-card-foreground divide-y rounded-lg px-4 shadow-md sm:px-6">
+				for _, r := range reviews {
+					<div class="py-4">
+						<div class="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+							<div class="flex min-w-0 items-center gap-2">
+								<span class="truncate text-base font-semibold">{ r.User.Username }</span>
+								<span class="text-foreground3">{ r.CreatedAt.Format("02.01.2006") }</span>
+							</div>
+							<span class="flex items-center gap-1 font-bold">
+								@c.IconStar("text-yellow h-4 w-4")
+								{ strconv.FormatInt(r.Rating, 10) }
+								<span class="text-foreground3 font-normal">/ 10</span>
+							</span>
 						</div>
-						<span class="text-red font-bold">★ { strconv.FormatInt(r.Rating, 10) } <span class="text-foreground2">/ 10</span></span>
+						<p class="wrap-break-word whitespace-pre-line">{ r.Opinion }</p>
 					</div>
-					<p class="whitespace-pre-line">{ r.Opinion }</p>
-				</div>
-			}
-		</div>
+				}
+			</div>
+		</section>
 	}
 }

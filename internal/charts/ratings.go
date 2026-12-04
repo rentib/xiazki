@@ -25,6 +25,9 @@ func RatingsBar(stats *model.ReviewStats) *charts.Bar {
 	bar := charts.NewBar()
 
 	bar.SetGlobalOptions(
+		// Fill the container; app.js resizes charts with the window.
+		charts.WithInitializationOpts(opts.Initialization{Width: "100%", Height: "220px", BackgroundColor: "transparent"}),
+		charts.WithGridOpts(opts.Grid{Left: "0", Right: "32", Top: "0", Bottom: "0", ContainLabel: opts.Bool(true)}),
 		charts.WithLegendOpts(opts.Legend{
 			Show: opts.Bool(false),
 		}),
@@ -58,6 +61,9 @@ func RatingsBar(stats *model.ReviewStats) *charts.Bar {
 		}),
 		charts.WithLabelOpts(opts.Label{Show: opts.Bool(true), Position: "right", Color: textColor}),
 	)
+
+	// go-echarts' YAxis has no axisTick option; hide the tick marks directly.
+	bar.AddJSFuncs("%MY_ECHARTS%.setOption({yAxis: {axisTick: {show: false}}});")
 
 	return bar
 }
