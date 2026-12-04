@@ -107,7 +107,14 @@ templ ImportCard(errors []string) {
 			</div>
 		</details>
 		<form class="space-y-4" hx-post="/profile/import" hx-encoding="multipart/form-data" hx-target="#import" hx-swap="outerHTML">
-			<input class={ c.Field } type="file" name="file" accept=".csv,text/csv" required/>
+			<div class="flex min-w-0 items-center gap-3">
+				<label class={ c.Outline("gray") + " relative flex min-h-11 shrink-0 cursor-pointer items-center gap-2 has-[input:focus-visible]:ring-2" }>
+					@c.IconUpload()
+					Choose CSV
+					<input type="file" name="file" accept=".csv,text/csv" required class="sr-only" data-file-name="import-file-name"/>
+				</label>
+				<span id="import-file-name" class="text-foreground3 min-w-0 truncate text-sm" data-file-prefix="" data-file-empty="No file chosen">No file chosen</span>
+			</div>
 			if len(errors) > 0 {
 				<ul class="text-red max-h-48 list-inside list-disc overflow-y-auto text-sm">
 					for _, e := range errors {
@@ -115,7 +122,7 @@ templ ImportCard(errors []string) {
 					}
 				</ul>
 			}
-			<button type="submit" class={ c.Btn("blue") + " w-full" }>Import</button>
+			<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full" }>Import</button>
 		</form>
 	</div>
 }

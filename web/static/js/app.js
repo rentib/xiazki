@@ -66,8 +66,12 @@
     const input = e.target.closest("input[type=file][data-file-name]");
     if (!input) return;
     const out = document.getElementById(input.dataset.fileName);
-    if (out)
-      out.textContent = input.files[0] ? "Upload: " + input.files[0].name : "";
+    if (!out) return;
+    const name = input.files[0]?.name;
+    // data-file-empty: text to show with no file (default: nothing).
+    out.textContent = name
+      ? (out.dataset.filePrefix ?? "Upload: ") + name
+      : (out.dataset.fileEmpty ?? "");
   });
 
   // Dropdowns (components.Dropdown): picking an option sets the hidden
