@@ -914,7 +914,7 @@ func Stats(bookID int64, s model.ReviewStats) templ.Component {
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
 		link := "font-medium hover:underline"
-		op := templ.SafeURL(c.U("/book/", bookID, "/opinions"))
+		op := templ.SafeURL(c.U("/book/", bookID, "/reviews"))
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 64, "<div class=\"text-center\"><div class=\"mb-3 flex items-center justify-center gap-2 text-2xl font-bold\"><span class=\"text-yellow text-3xl\">★</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
@@ -994,7 +994,7 @@ func Stats(bookID int64, s model.ReviewStats) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, " Opinions</a> <span class=\"text-foreground4 mx-4\">·</span> ")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 70, " Reviews</a> <span class=\"text-foreground4 mx-4\">·</span> ")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

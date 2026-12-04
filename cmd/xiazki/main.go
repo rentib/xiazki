@@ -149,7 +149,7 @@ func main() {
 	e.GET("/", h.GetBooks, auth)
 	e.GET("/books", h.GetBooks, auth)
 	e.GET("/book/:id", withID(h.GetBook), auth)
-	e.GET("/book/:id/opinions", withID(h.GetBookOpinions), auth)
+	e.GET("/book/:id/reviews", withID(h.GetBookReviews), auth)
 	e.GET("/book/:id/edit", withID(h.GetBookEdit), auth)
 	e.GET("/add_book", h.GetAddBook, auth)
 	e.GET("/person/:id", withID(h.GetPerson), auth)

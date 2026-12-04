@@ -163,7 +163,7 @@ templ ToReadButton(id int64, on bool) {
 
 templ Stats(bookID int64, s model.ReviewStats) {
 	{{ link := "font-medium hover:underline" }}
-	{{ op := templ.SafeURL(c.U("/book/", bookID, "/opinions")) }}
+	{{ op := templ.SafeURL(c.U("/book/", bookID, "/reviews")) }}
 	<div class="text-center">
 		<div class="mb-3 flex items-center justify-center gap-2 text-2xl font-bold">
 			<span class="text-yellow text-3xl">★</span>
@@ -171,7 +171,7 @@ templ Stats(bookID int64, s model.ReviewStats) {
 			<span class="text-gray text-lg font-normal">/ 10</span>
 		</div>
 		<div class="text-foreground3 mb-6 text-sm">
-			<a class={ link } href={ op }>{ s.OpinionsCount } Opinions</a>
+			<a class={ link } href={ op }>{ s.OpinionsCount } Reviews</a>
 			<span class="text-foreground4 mx-4">·</span>
 			<a class={ link } href={ op }>{ s.RatingsCount } Ratings</a>
 		</div>

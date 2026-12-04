@@ -18,7 +18,7 @@ import (
 	"xiazki/web/template/book"
 	"xiazki/web/template/books"
 	"xiazki/web/template/components"
-	"xiazki/web/template/opinions"
+	"xiazki/web/template/reviews"
 
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
@@ -174,7 +174,7 @@ func (h *Handler) GetCover(c *echo.Context) error {
 
 // ---- reviews ----
 
-func (h *Handler) GetBookOpinions(c *echo.Context, id int64) error {
+func (h *Handler) GetBookReviews(c *echo.Context, id int64) error {
 	ctx, uid := c.Request().Context(), currentUser(c).ID
 	b, err := h.db.GetBook(ctx, id, uid)
 	if err != nil {
@@ -188,7 +188,7 @@ func (h *Handler) GetBookOpinions(c *echo.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	return Render(c, opinions.Show(opinions.Data{Book: b, UserReview: own, OtherReviews: others, Stats: stats}))
+	return Render(c, reviews.Show(reviews.Data{Book: b, UserReview: own, OtherReviews: others, Stats: stats}))
 }
 
 func (h *Handler) GetBookStats(c *echo.Context, bookID int64) error {
@@ -220,7 +220,7 @@ func (h *Handler) PostBookReview(c *echo.Context, id int64) error {
 	if err := h.postReview(c, id, true); err != nil {
 		return err
 	}
-	return HxRedirect(c, bookURL(id)+"/opinions")
+	return HxRedirect(c, bookURL(id)+"/reviews")
 }
 
 // ---- events ----
