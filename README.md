@@ -37,6 +37,7 @@ features, but at least it deals with the aforementioned problems :-).
 - [ ] tag suggestions while typing a `tag:` term in the search box
   - plan: a short, scrollable list of matching tags (with book counts) under
     the search box, picked with the mouse or Up/Down + Enter
+- [ ] deleting your own review (now it can only be edited)
 - [ ] documentation
 
 The unfulfilled fields in the TODO list are sorted by priority, although it
