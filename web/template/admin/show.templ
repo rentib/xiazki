@@ -31,22 +31,22 @@ templ Users(data Data) {
 			<table class="w-full text-left text-sm">
 				<thead class="text-foreground2 border-b">
 					<tr>
-						<th class="px-4 py-2">Username</th>
-						<th class="px-4 py-2">Role</th>
-						<th class="px-4 py-2">Joined</th>
-						<th class="px-4 py-2"></th>
+						<th class="px-3 py-2 sm:px-4">Username</th>
+						<th class="px-3 py-2 sm:px-4">Role</th>
+						<th class="hidden px-3 py-2 sm:table-cell sm:px-4">Joined</th>
+						<th class="px-3 py-2 sm:px-4"></th>
 					</tr>
 				</thead>
 				<tbody>
 					for _, u := range data.Users {
 						<tr class="border-b last:border-0">
-							<td class={ "px-4 py-2", templ.KV("text-foreground3 line-through", u.Disabled) }>{ u.Username }</td>
-							<td class="px-4 py-2">{ string(u.Role) }</td>
-							<td class="px-4 py-2">{ u.CreatedAt.Format("Jan 2, 2006") }</td>
-							<td class="px-4 py-2 text-right">
+							<td class={ "break-all px-3 py-2 sm:px-4", templ.KV("text-foreground3 line-through", u.Disabled) }>{ u.Username }</td>
+							<td class="px-3 py-2 sm:px-4">{ string(u.Role) }</td>
+							<td class="hidden whitespace-nowrap px-3 py-2 sm:table-cell sm:px-4">{ u.CreatedAt.Format("Jan 2, 2006") }</td>
+							<td class="px-3 py-2 text-right sm:px-4">
 								if u.ID != data.Me.ID {
 									<button
-										class={ c.Outline("gray") }
+										class={ c.Outline("gray") + " min-h-11 px-3" }
 										hx-post={ "/admin/users/" + u.ID.String() + "/disabled" }
 										hx-vals={ templ.JSONString(map[string]bool{"disabled": !u.Disabled}) }
 										hx-target="#admin-users"
