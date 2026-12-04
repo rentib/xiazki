@@ -61,6 +61,15 @@
       .forEach((el) => window.echarts?.getInstanceByDom(el)?.resize());
   });
 
+  // input[type=file][data-file-name=id] shows the chosen file's name in #id.
+  document.addEventListener("change", (e) => {
+    const input = e.target.closest("input[type=file][data-file-name]");
+    if (!input) return;
+    const out = document.getElementById(input.dataset.fileName);
+    if (out)
+      out.textContent = input.files[0] ? "Upload: " + input.files[0].name : "";
+  });
+
   // Dropdowns (components.Dropdown): picking an option sets the hidden
   // input and fires "change" on it; the click handler above closes the list.
   document.addEventListener("click", (e) => {

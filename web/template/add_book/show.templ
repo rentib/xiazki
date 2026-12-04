@@ -200,12 +200,24 @@ templ fields(v BookFormValues, e map[string]string) {
 			<label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" name="remove_cover" value="true" class="h-4 w-4"/> Remove cover</label>
 		</div>
 	}
-	@c.InputAttrs("cover_url", "Cover URL", "Downloaded when you save", "url", e, v.CoverURL, code)
+	// Cover URL and upload share a row (URL gets the space). The native file
+	// control is visually hidden behind a button-styled label; app.js shows
+	// the chosen file name.
 	<div>
-		<label for="cover_file" class="mb-1 block text-sm font-medium">Or upload an image</label>
-		<input type="file" id="cover_file" name="cover_file" accept="image/jpeg,image/png,image/webp,image/gif" class="text-sm"/>
-		if e["cover_file"] != "" {
-			<p class="text-red mt-1 text-sm">{ e["cover_file"] }</p>
+		<label for="form-field-cover_url" class="block text-sm font-medium">Cover: URL or upload</label>
+		<div class="mt-1 flex gap-2">
+			<input id="form-field-cover_url" class={ c.Field + " h-11 min-w-0 flex-1" } name="cover_url" type="url" value={ v.CoverURL } placeholder="Downloaded when you save" { code... }/>
+			<label class={ c.Outline("gray") + " relative flex min-h-11 shrink-0 items-center gap-2 px-3 has-[input:focus-visible]:ring-2" } title="Upload an image">
+				@c.IconUpload()
+				<span class="sr-only sm:not-sr-only">Upload</span>
+				<input type="file" id="cover_file" name="cover_file" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" data-file-name="cover-file-name"/>
+			</label>
+		</div>
+		<p id="cover-file-name" class="text-foreground3 mt-1 truncate text-xs empty:hidden"></p>
+		for _, k := range []string{"cover_url", "cover_file"} {
+			if e[k] != "" {
+				<p class="text-red mt-1 text-sm">{ e[k] }</p>
+			}
 		}
 	</div>
 }
