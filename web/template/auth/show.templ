@@ -20,6 +20,10 @@ type Data struct {
 	Values map[string]string
 	OIDC   bool   // SSO login instead of passwords
 	Error  string // shown above the form
+	// RegistrationOpen shows the "Register" link on the login page.
+	RegistrationOpen bool
+	// FirstUser notes on the register page that the account will be admin.
+	FirstUser bool
 }
 
 templ Show(data Data) {
@@ -33,6 +37,9 @@ templ Show(data Data) {
 		<div class="flex min-h-full items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
 			<div class="w-full max-w-md space-y-8">
 				<h2 class="mt-6 text-center text-3xl font-extrabold">{ msg[data.Op] }</h2>
+				if data.Op == Register && data.FirstUser {
+					<p class="text-foreground1 text-center">This is the first account, so it becomes the admin.</p>
+				}
 				if data.Error != "" {
 					<p class="text-red text-center">{ data.Error }</p>
 				}
@@ -40,11 +47,13 @@ templ Show(data Data) {
 					<a href="/auth/oidc/login" hx-boost="false" class={ c.Btn("blue") + " block w-full text-center" }>Sign in with SSO</a>
 				} else {
 					@Form(data)
-					<div class="text-center">
-						<a href={ href[data.Op] } class="text-blue hover:text-blue-light">
-							{ note[data.Op] }
-						</a>
-					</div>
+					if (data.Op == Register && !data.FirstUser) || (data.Op == Login && data.RegistrationOpen) {
+						<div class="text-center">
+							<a href={ href[data.Op] } class="text-blue hover:text-blue-light">
+								{ note[data.Op] }
+							</a>
+						</div>
+					}
 				}
 			</div>
 		</div>

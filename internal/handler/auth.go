@@ -143,20 +143,38 @@ func (h *Handler) GetLogin(c *echo.Context) error {
 	if currentUser(c) != nil {
 		return c.Redirect(http.StatusSeeOther, "/books")
 	}
-	return Render(c, auth.Show(auth.Data{Op: auth.Login, OIDC: h.cfg.OIDC != nil}))
+	if h.cfg.OIDC != nil {
+		return Render(c, auth.Show(auth.Data{Op: auth.Login, OIDC: true}))
+	}
+	// Nobody can sign in before the first account exists.
+	if first, err := h.firstUser(c); err != nil {
+		return err
+	} else if first {
+		return c.Redirect(http.StatusSeeOther, "/register")
+	}
+	return Render(c, auth.Show(auth.Data{Op: auth.Login, RegistrationOpen: h.cfg.OpenRegistration}))
 }
 
 func (h *Handler) GetRegister(c *echo.Context) error {
 	if currentUser(c) != nil {
 		return c.Redirect(http.StatusSeeOther, "/books")
 	}
-	data := auth.Data{Op: auth.Register, Errors: map[string]string{}}
 	if open, err := h.registrationOpen(c); err != nil {
 		return err
 	} else if !open {
-		data.Errors["username"] = "Registration is closed"
+		return c.Redirect(http.StatusSeeOther, "/login")
 	}
-	return Render(c, auth.Show(data))
+	first, err := h.firstUser(c)
+	if err != nil {
+		return err
+	}
+	return Render(c, auth.Show(auth.Data{Op: auth.Register, FirstUser: first}))
+}
+
+// firstUser reports whether no account exists yet (the next one is admin).
+func (h *Handler) firstUser(c *echo.Context) (bool, error) {
+	has, err := h.db.HasUsers(c.Request().Context())
+	return !has, err
 }
 
 // createUser binds and validates a username/password form and creates the
