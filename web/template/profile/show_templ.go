@@ -237,7 +237,7 @@ func Show(data Data) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var11 = []any{c.Card + " grid gap-4 sm:grid-cols-2"}
+				var templ_7745c5c3_Var11 = []any{c.Card + " space-y-4"}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var11...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -265,7 +265,7 @@ func Show(data Data) templ.Component {
 				}
 				templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, ">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 15, "><h3 class=\"font-medium\">Appearance</h3><div class=\"grid gap-4 sm:grid-cols-2\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -277,7 +277,7 @@ func Show(data Data) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</form>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 16, "</div></form>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -305,6 +305,8 @@ func Show(data Data) templ.Component {
 	})
 }
 
+// ChangePasswordForm: after a failed attempt hx-preserve keeps what was
+// typed (passwords are never echoed back); after a success the fields clear.
 func ChangePasswordForm(data Data) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -322,6 +324,7 @@ func ChangePasswordForm(data Data) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
+		keep := len(data.Errors) > 0
 		{
 			templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 			templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -330,7 +333,7 @@ func ChangePasswordForm(data Data) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var14 = []any{c.Card + " space-y-4"}
+			var templ_7745c5c3_Var14 = []any{c.Card + " space-y-4 [&_input]:h-11"}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var14...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -358,19 +361,25 @@ func ChangePasswordForm(data Data) templ.Component {
 			}
 			templ.ReleaseBuffer(templ_7745c5c3_Buffer)
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, ">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 20, "><h3 class=\"font-medium\">Change password</h3>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = c.Input("current_password", "", "Current password", "password", data.Errors, data.Values.CurrentPassword).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = c.InputAttrs("current_password", "Current password", "", "password", data.Errors, "", templ.Attributes{
+			"hx-preserve": keep, "autocomplete": "current-password", "required": true,
+		}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = c.Input("new_password", "", "New password", "password", data.Errors, data.Values.NewPassword).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = c.InputAttrs("new_password", "New password", "", "password", data.Errors, "", templ.Attributes{
+			"hx-preserve": keep, "autocomplete": "new-password", "required": true,
+		}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = c.Input("confirm_password", "", "Confirm new password", "password", data.Errors, data.Values.ConfirmPassword).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = c.InputAttrs("confirm_password", "Confirm new password", "", "password", data.Errors, "", templ.Attributes{
+			"hx-preserve": keep, "autocomplete": "new-password", "required": true,
+		}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -382,7 +391,7 @@ func ChangePasswordForm(data Data) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var16 = []any{c.Btn("blue") + " w-full"}
+			var templ_7745c5c3_Var16 = []any{c.Btn("blue") + " min-h-11 w-full"}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var16...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

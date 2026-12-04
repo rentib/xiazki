@@ -56,9 +56,12 @@ templ Show(data Data) {
 					<button type="button" hx-post="/logout" class={ c.Outline("red") + " min-h-11" }>Sign out</button>
 				</div>
 			</div>
-			<form class={ c.Card + " grid gap-4 sm:grid-cols-2" } hx-post="/user/theme" hx-trigger="change">
-				@c.Dropdown("palette", "Palette", model.Palettes, data.User.Palette)
-				@c.Dropdown("mode", "Mode", model.Modes, data.User.Mode)
+			<form class={ c.Card + " space-y-4" } hx-post="/user/theme" hx-trigger="change">
+				<h3 class="font-medium">Appearance</h3>
+				<div class="grid gap-4 sm:grid-cols-2">
+					@c.Dropdown("palette", "Palette", model.Palettes, data.User.Palette)
+					@c.Dropdown("mode", "Mode", model.Modes, data.User.Mode)
+				</div>
 			</form>
 			if !data.SSO && data.User.Password != "" {
 				@ChangePasswordForm(data)
@@ -68,11 +71,21 @@ templ Show(data Data) {
 	}
 }
 
+// ChangePasswordForm: after a failed attempt hx-preserve keeps what was
+// typed (passwords are never echoed back); after a success the fields clear.
 templ ChangePasswordForm(data Data) {
-	<form class={ c.Card + " space-y-4" } hx-post="/user/change_password" hx-swap="outerHTML">
-		@c.Input("current_password", "", "Current password", "password", data.Errors, data.Values.CurrentPassword)
-		@c.Input("new_password", "", "New password", "password", data.Errors, data.Values.NewPassword)
-		@c.Input("confirm_password", "", "Confirm new password", "password", data.Errors, data.Values.ConfirmPassword)
-		<button type="submit" class={ c.Btn("blue") + " w-full" }>Update Password</button>
+	{{ keep := len(data.Errors) > 0 }}
+	<form class={ c.Card + " space-y-4 [&_input]:h-11" } hx-post="/user/change_password" hx-swap="outerHTML">
+		<h3 class="font-medium">Change password</h3>
+		@c.InputAttrs("current_password", "Current password", "", "password", data.Errors, "", templ.Attributes{
+			"hx-preserve": keep, "autocomplete": "current-password", "required": true,
+		})
+		@c.InputAttrs("new_password", "New password", "", "password", data.Errors, "", templ.Attributes{
+			"hx-preserve": keep, "autocomplete": "new-password", "required": true,
+		})
+		@c.InputAttrs("confirm_password", "Confirm new password", "", "password", data.Errors, "", templ.Attributes{
+			"hx-preserve": keep, "autocomplete": "new-password", "required": true,
+		})
+		<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full" }>Update Password</button>
 	</form>
 }
