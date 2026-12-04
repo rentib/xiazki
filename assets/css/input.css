@@ -1,6 +1,17 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Tailwind v4 borders default to currentColor; use a soft theme color. */
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--background3);
+  }
+}
+
 /* Themes: data-palette picks the colors, data-mode picks light/dark via
    color-scheme (light-dark() resolves against it; "auto" follows the OS). */
 :root,
