@@ -3,6 +3,11 @@ package components
 import "xiazki/internal/model"
 
 templ Input(name, label, placeholder, typ string, errors map[string]string, value string) {
+	@InputAttrs(name, label, placeholder, typ, errors, value, nil)
+}
+
+// InputAttrs is Input with extra attributes on the input element.
+templ InputAttrs(name, label, placeholder, typ string, errors map[string]string, value string, attrs templ.Attributes) {
 	<div>
 		if label != "" {
 			<label class="block text-sm font-medium" for={ "form-field-" + name }>{ label }</label>
@@ -10,7 +15,7 @@ templ Input(name, label, placeholder, typ string, errors map[string]string, valu
 		if typ == "textarea" {
 			<textarea rows="2" id={ "form-field-" + name } class={ Field + " mt-1" } name={ name } placeholder={ placeholder }>{ value }</textarea>
 		} else {
-			<input id={ "form-field-" + name } class={ Field + " mt-1" } name={ name } type={ typ } value={ value } placeholder={ placeholder }/>
+			<input id={ "form-field-" + name } class={ Field + " mt-1" } name={ name } type={ typ } value={ value } placeholder={ placeholder } { attrs... }/>
 		}
 		if errors[name] != "" {
 			<span class="text-red mt-1 text-sm">{ errors[name] }</span>

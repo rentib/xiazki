@@ -64,20 +64,20 @@ templ Base(Title string) {
 			hx-boost="true"
 			hx-headers={ templ.JSONString(map[string]string{"X-CSRF-Token": csrf(ctx)}) }
 		>
-			<nav class="bg-background1 text-foreground1 border-b shadow-sm">
-				<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-					<div class="flex h-16 items-center justify-between">
-						<a href="/books" class="hover:text-foreground2 text-xl font-bold">xiazki</a>
-						if user := User(ctx); user != nil {
+			if user := User(ctx); user != nil {
+				<nav class="bg-background1 text-foreground1 border-b shadow-sm">
+					<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+						<div class="flex h-16 items-center justify-between">
+							<a href="/books" class="hover:text-foreground2 text-xl font-bold">xiazki</a>
 							<div class="flex items-center space-x-4">
 								<a href="/books" class="hover:underline">Books</a>
 								<a href="/add_book" class="hover:underline">Add Book</a>
 								@profile(user)
 							</div>
-						}
+						</div>
 					</div>
-				</div>
-			</nav>
+				</nav>
+			}
 			<main class="mx-auto max-w-7xl py-6 sm:px-6 lg:px-8">
 				{ children... }
 			</main>

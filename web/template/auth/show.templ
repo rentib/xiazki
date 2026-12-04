@@ -34,9 +34,9 @@ templ Show(data Data) {
 		href := map[Operation]string{Login: "/register", Register: "/login"}
 	}}
 	@layout.Base(title[data.Op]) {
-		<div class="flex min-h-full items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+		<div class="flex min-h-[calc(100dvh-3rem)] items-center justify-center px-4 sm:px-6 lg:px-8">
 			<div class="w-full max-w-md space-y-8">
-				<h2 class="mt-6 text-center text-3xl font-extrabold">{ msg[data.Op] }</h2>
+				<h2 class="text-center text-3xl font-extrabold">{ msg[data.Op] }</h2>
 				if data.Op == Register && data.FirstUser {
 					<p class="text-foreground1 text-center">This is the first account, so it becomes the admin.</p>
 				}
@@ -44,12 +44,12 @@ templ Show(data Data) {
 					<p class="text-red text-center">{ data.Error }</p>
 				}
 				if data.OIDC {
-					<a href="/auth/oidc/login" hx-boost="false" class={ c.Btn("blue") + " block w-full text-center" }>Sign in with SSO</a>
+					<a href="/auth/oidc/login" hx-boost="false" class={ c.Btn("blue") + " flex min-h-11 w-full items-center justify-center" }>Sign in with SSO</a>
 				} else {
 					@Form(data)
 					if (data.Op == Register && !data.FirstUser) || (data.Op == Login && data.RegistrationOpen) {
 						<div class="text-center">
-							<a href={ href[data.Op] } class="text-blue hover:text-blue-light">
+							<a href={ href[data.Op] } class="text-blue hover:text-blue-light inline-block py-2.5">
 								{ note[data.Op] }
 							</a>
 						</div>
@@ -64,17 +64,27 @@ templ Form(data Data) {
 	{{
 		post := map[Operation]string{Login: "/login", Register: "/register"}
 		btn := map[Operation]string{Login: "Sign in", Register: "Register"}
+		pw := map[Operation]string{Login: "current-password", Register: "new-password"}
 	}}
+	// On errors the server re-renders this form; hx-preserve keeps the typed
+	// inputs, so passwords are never echoed back.
 	<form
-		class="mt-8 space-y-6"
+		class="mt-8 space-y-6 [&_input]:h-11"
 		hx-post={ post[data.Op] }
 		hx-swap="outerHTML"
 	>
-		@c.Input("username", "", "Username", "text", data.Errors, data.Values["username"])
-		@c.Input("password", "", "Password", "password", data.Errors, data.Values["password"])
+		@c.InputAttrs("username", "", "Username", "text", data.Errors, data.Values["username"], templ.Attributes{
+			"hx-preserve": true, "autocomplete": "username", "autocapitalize": "none", "autocorrect": "off", "spellcheck": "false", "required": true,
+		})
+		@c.InputAttrs("password", "", "Password", "password", data.Errors, "", templ.Attributes{
+			"hx-preserve": true, "autocomplete": pw[data.Op], "required": true,
+		})
 		if data.Op == Register {
-			@c.Input("confirm", "", "Confirm password", "password", data.Errors, "")
+			@c.InputAttrs("confirm", "", "Confirm password", "password", data.Errors, "", templ.Attributes{
+				"hx-preserve": true, "autocomplete": "new-password", "required": true,
+			})
 		}
-		<button type="submit" class={ c.Btn("blue") + " w-full" }>{ btn[data.Op] }</button>
+		<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full" }>{ btn[data.Op] }</button>
 	</form>
 }
+
