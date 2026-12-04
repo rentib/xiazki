@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+/* Book list: dot on the filter button while a non-default filter is on. */
+form:has(input[name="status"]:checked:not([value=""])) [data-filter-dot] {
+  display: block;
+}
+
 /* Tailwind v4 borders default to currentColor; use a soft theme color. */
 @layer base {
   *,
