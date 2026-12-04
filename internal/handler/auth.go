@@ -137,6 +137,7 @@ func (h *Handler) registrationOpen(c *echo.Context) (bool, error) {
 type AuthForm struct {
 	Username string `form:"username"`
 	Password string `form:"password"`
+	Confirm  string `form:"confirm"` // register only
 }
 
 func (h *Handler) GetLogin(c *echo.Context) error {
@@ -179,7 +180,8 @@ func (h *Handler) firstUser(c *echo.Context) (bool, error) {
 
 // createUser binds and validates a username/password form and creates the
 // user. Validation problems come back as form errors (u is then nil).
-func (h *Handler) createUser(c *echo.Context) (u *model.User, form AuthForm, errs map[string]string, err error) {
+// With confirm, the form's "confirm" field must repeat the password.
+func (h *Handler) createUser(c *echo.Context, confirm bool) (u *model.User, form AuthForm, errs map[string]string, err error) {
 	if err = bind(c, &form); err != nil {
 		return
 	}
@@ -189,6 +191,9 @@ func (h *Handler) createUser(c *echo.Context) (u *model.User, form AuthForm, err
 	}
 	if msg := model.ValidatePassword(form.Password); msg != "" {
 		errs["password"] = msg
+	}
+	if confirm && form.Confirm != form.Password {
+		errs["confirm"] = "Passwords don't match"
 	}
 	if len(errs) > 0 {
 		return
@@ -209,7 +214,7 @@ func (h *Handler) PostRegister(c *echo.Context) error {
 	} else if !open {
 		return Render(c, auth.Form(auth.Data{Op: auth.Register, Errors: map[string]string{"username": "Registration is closed"}}))
 	}
-	u, form, errs, err := h.createUser(c)
+	u, form, errs, err := h.createUser(c, true)
 	if err != nil {
 		return err
 	}

@@ -25,7 +25,7 @@ func (h *Handler) renderUsers(c *echo.Context, full bool, data admin.Data) error
 func (h *Handler) GetAdmin(c *echo.Context) error { return h.renderUsers(c, true, admin.Data{}) }
 
 func (h *Handler) PostAdminUser(c *echo.Context) error {
-	u, form, errs, err := h.createUser(c)
+	u, form, errs, err := h.createUser(c, false)
 	if err != nil {
 		return err
 	}

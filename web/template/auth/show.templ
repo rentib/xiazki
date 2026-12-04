@@ -72,6 +72,9 @@ templ Form(data Data) {
 	>
 		@c.Input("username", "", "Username", "text", data.Errors, data.Values["username"])
 		@c.Input("password", "", "Password", "password", data.Errors, data.Values["password"])
+		if data.Op == Register {
+			@c.Input("confirm", "", "Confirm password", "password", data.Errors, "")
+		}
 		<button type="submit" class={ c.Btn("blue") + " w-full" }>{ btn[data.Op] }</button>
 	</form>
 }
