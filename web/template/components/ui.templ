@@ -8,6 +8,11 @@ templ Input(name, label, placeholder, typ string, errors map[string]string, valu
 
 // InputAttrs is Input with extra attributes on the input element.
 templ InputAttrs(name, label, placeholder, typ string, errors map[string]string, value string, attrs templ.Attributes) {
+	@InputHint(name, label, "", placeholder, typ, errors, value, attrs)
+}
+
+// InputHint is InputAttrs with a small hint under the field.
+templ InputHint(name, label, hint, placeholder, typ string, errors map[string]string, value string, attrs templ.Attributes) {
 	<div>
 		if label != "" {
 			<label class="block text-sm font-medium" for={ "form-field-" + name }>{ label }</label>
@@ -16,6 +21,9 @@ templ InputAttrs(name, label, placeholder, typ string, errors map[string]string,
 			<textarea rows="2" id={ "form-field-" + name } class={ Field + " mt-1" } name={ name } placeholder={ placeholder }>{ value }</textarea>
 		} else {
 			<input id={ "form-field-" + name } class={ Field + " mt-1" } name={ name } type={ typ } value={ value } placeholder={ placeholder } { attrs... }/>
+		}
+		if hint != "" && errors[name] == "" {
+			<p class="text-foreground3 mt-1 text-xs">{ hint }</p>
 		}
 		if errors[name] != "" {
 			<span class="text-red mt-1 text-sm">{ errors[name] }</span>

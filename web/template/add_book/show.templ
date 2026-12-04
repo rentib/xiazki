@@ -143,6 +143,10 @@ templ Show(data Data) {
 }
 
 templ Form(data Data) {
+	{{ cancel := "/books" }}
+	if data.Op == Edit {
+		{{ cancel = c.U("/book/", data.BookID) }}
+	}
 	<form
 		id="book-form"
 		class="max-w-2xl space-y-6"
@@ -155,35 +159,48 @@ templ Form(data Data) {
 		hx-swap="outerHTML"
 	>
 		@fields(data.Values, data.Errors)
-		<button type="submit" class={ c.Btn("blue") + " w-full" }>Save</button>
+		<div class="flex gap-2">
+			<a href={ templ.SafeURL(cancel) } class={ c.Outline("gray") + " flex min-h-11 items-center justify-center" }>Cancel</a>
+			<button type="submit" class={ c.Btn("blue") + " min-h-11 flex-1" }>Save</button>
+		</div>
 	</form>
 }
 
+// Phone keyboards: numeric pad where only digits make sense, no
+// autocorrect/capitalisation on codes.
+var (
+	code    = templ.Attributes{"autocapitalize": "none", "autocorrect": "off", "spellcheck": "false"}
+	numeric = templ.Attributes{"inputmode": "numeric", "autocorrect": "off", "spellcheck": "false"}
+	isbn10  = templ.Attributes{"autocapitalize": "characters", "autocorrect": "off", "spellcheck": "false"} // may end in X
+)
+
+const commaHint = "Separate names with commas"
+
 templ fields(v BookFormValues, e map[string]string) {
 	@c.Input("title", "Title", "", "text", e, v.Title)
-	@c.Input("authors", "Authors (comma separated)", "", "text", e, v.Authors)
-	@c.Input("tags", "Tags (comma separated)", "", "text", e, v.Tags)
-	@c.Input("translators", "Translators (comma separated)", "", "text", e, v.Translators)
-	@c.Input("narrators", "Narrators (comma separated)", "", "text", e, v.Narrators)
+	@c.InputHint("authors", "Authors", commaHint, "", "text", e, v.Authors, nil)
+	@c.InputHint("tags", "Tags", "Separate tags with commas", "", "text", e, v.Tags, nil)
+	@c.InputHint("translators", "Translators", commaHint, "", "text", e, v.Translators, nil)
+	@c.InputHint("narrators", "Narrators", commaHint, "", "text", e, v.Narrators, nil)
 	@c.Input("summary", "Summary", "", "textarea", e, v.Summary)
 	<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-		@c.Input("isbn10", "ISBN10", "", "text", e, v.ISBN10)
-		@c.Input("isbn13", "ISBN13", "", "text", e, v.ISBN13)
-		@c.Input("language", "Language", "ISO code", "text", e, v.Language)
+		@c.InputAttrs("isbn10", "ISBN-10", "", "text", e, v.ISBN10, isbn10)
+		@c.InputAttrs("isbn13", "ISBN-13", "", "text", e, v.ISBN13, numeric)
+		@c.InputAttrs("language", "Language", "ISO code, e.g. en", "text", e, v.Language, code)
 		@c.Input("publisher", "Publisher", "", "text", e, v.Publisher)
-		@c.Input("publish_date", "Publish Date", "YYYY, YYYY-MM or YYYY-MM-DD", "text", e, v.PublishDate)
-		@c.Input("page_count", "Page Count", "", "number", e, v.PageCount)
+		@c.InputAttrs("publish_date", "Publish Date", "YYYY, YYYY-MM or YYYY-MM-DD", "text", e, v.PublishDate, code)
+		@c.InputAttrs("page_count", "Page Count", "", "number", e, v.PageCount, numeric)
 		@c.Input("series_name", "Series Name", "", "text", e, v.SeriesName)
-		@c.Input("series_number", "Series Number", "", "number", e, v.SeriesNumber)
+		@c.InputAttrs("series_number", "Series Number", "", "number", e, v.SeriesNumber, numeric)
 	</div>
 	if v.Cover != "" {
 		<input type="hidden" name="cover" value={ v.Cover }/>
 		<div class="flex items-end gap-4">
 			<img src={ "/covers/" + v.Cover } alt="Current cover" class="h-40 rounded-md shadow-sm"/>
-			<label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remove_cover" value="true"/> Remove cover</label>
+			<label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" name="remove_cover" value="true" class="h-4 w-4"/> Remove cover</label>
 		</div>
 	}
-	@c.Input("cover_url", "Cover URL", "Downloaded when you save", "url", e, v.CoverURL)
+	@c.InputAttrs("cover_url", "Cover URL", "Downloaded when you save", "url", e, v.CoverURL, code)
 	<div>
 		<label for="cover_file" class="mb-1 block text-sm font-medium">Or upload an image</label>
 		<input type="file" id="cover_file" name="cover_file" accept="image/jpeg,image/png,image/webp,image/gif" class="text-sm"/>
