@@ -60,7 +60,7 @@ templ AutofillModal(data Data) {
 				<label for="form-field-isbn" class="block text-sm font-medium">ISBN</label>
 				<div class="mt-1 flex gap-2">
 					<input id="form-field-isbn" name="isbn" type="text" value={ data.Values.ISBN } placeholder="ISBN-10 or ISBN-13" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" class={ c.Field + " min-w-0 flex-1" }/>
-					// Shown by app.js when the browser can read EAN-13 barcodes.
+					// Shown by app.js when the browser has a camera API (secure context).
 					<button type="button" class={ c.Outline("gray") + " hidden min-h-11 shrink-0 px-3" } data-scan-isbn aria-label="Scan ISBN barcode" title="Scan ISBN barcode">
 						@scanIcon()
 					</button>
@@ -73,7 +73,11 @@ templ AutofillModal(data Data) {
 			@c.Input("title", "Title", "", "text", data.Errors, data.Values.Title)
 			@c.Input("author", "Author", "", "text", data.Errors, data.Values.Author)
 			<div class="hidden space-y-2" data-scanner>
-				<video class="bg-gray w-full rounded-md" playsinline muted></video>
+				// Fixed 4:3 box so the modal doesn't jump; app.js puts the camera's
+				// <video> under the placeholder and hides it on the first frame.
+				<div class="relative aspect-4/3 overflow-hidden rounded-md" data-scan-view>
+					<div class="bg-background2 text-foreground2 absolute inset-0 z-10 flex items-center justify-center text-sm" data-scan-loading>Starting camera…</div>
+				</div>
 				<button type="button" class={ c.Btn("gray") + " min-h-11 w-full" } data-scan-cancel>Stop scanning</button>
 			</div>
 			<div class="flex justify-end gap-2">

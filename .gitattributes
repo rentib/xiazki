@@ -1,2 +1,3 @@
 *_templ.go linguist-generated=true -diff
 web/static/css/tailwind.css linguist-generated=true -diff
+web/static/js/vendor/** linguist-vendored=true -diff
