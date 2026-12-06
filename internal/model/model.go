@@ -119,6 +119,7 @@ type Book struct {
 	Tags    []*Tag    `bun:"m2m:book_tags,join:Book=Tag"`
 	Events  []*Event  `bun:"rel:has-many,join:id=book_id"`
 	ToRead  []*ToRead `bun:"rel:has-many,join:id=book_id"`
+	Reviews []*Review `bun:"rel:has-many,join:id=book_id"`
 
 	// Filled from Credits by SplitCredits; turned into Credits by JoinCredits.
 	Authors     []*Person `bun:"-"`

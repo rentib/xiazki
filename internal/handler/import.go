@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -44,6 +45,8 @@ type importLine struct {
 	Book                add_book.BookFormValues
 	Start, Finish, Drop time.Time
 	ToRead              bool
+	Rating              int64  // 1-10; 0 when unrated
+	Opinion             string // review text
 	Err                 string
 }
 
@@ -51,6 +54,7 @@ type importLine struct {
 // columns, in any order; unknown ones are ignored:
 //   - isbn, and the add-book form's fields (title, authors, ...)
 //   - start_date, finish_date, drop_date (YYYY-MM-DD) and to_read (true/false, yes/no, 1/0; blank is false)
+//   - rating (whole number 1-10; blank is unrated) and review (text)
 //
 // Problems with single rows mark those rows invalid; errs is only for a
 // file that can't be imported at all.
@@ -189,6 +193,14 @@ func parseImportRow(line int, get func(column string) string) importLine {
 	default:
 		return invalid("to_read %q is not true, false, yes, no, 1 or 0", v)
 	}
+	if v := get("rating"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1 || n > 10 {
+			return invalid("rating %q is not a whole number from 1 to 10", v)
+		}
+		row.Rating = n
+	}
+	row.Opinion = get("review")
 
 	end, endColumn := row.Finish, "finish_date"
 	if !row.Drop.IsZero() {
@@ -319,8 +331,9 @@ func (h *Handler) importOne(ctx context.Context, userID uuid.UUID, row importLin
 	return res
 }
 
-// shelve records the row's dates and to-read shelf for the user: a start
-// date alone means reading, a finish or drop date ends the reading.
+// shelve records the row's dates, to-read shelf, rating and review for the
+// user: a start date alone means reading, a finish or drop date ends the
+// reading. A rating or review the user already has is kept.
 func (h *Handler) shelve(ctx context.Context, userID uuid.UUID, bookID int64, row importLine) error {
 	event := func(t model.EventType, date time.Time) error {
 		if date.IsZero() {
@@ -338,7 +351,12 @@ func (h *Handler) shelve(ctx context.Context, userID uuid.UUID, bookID int64, ro
 		return err
 	}
 	if row.ToRead { // after the start date, which takes the book off the shelf
-		return h.db.SetToRead(ctx, userID, bookID, true)
+		if err := h.db.SetToRead(ctx, userID, bookID, true); err != nil {
+			return err
+		}
+	}
+	if row.Rating != 0 || row.Opinion != "" {
+		return h.db.FillReview(ctx, &model.Review{Rating: row.Rating, Opinion: row.Opinion, UserID: userID, BookID: bookID})
 	}
 	return nil
 }

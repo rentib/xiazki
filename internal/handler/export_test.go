@@ -50,14 +50,16 @@ func TestWriteExportCSV(t *testing.T) {
 		{Title: "Notes", Authors: model.PeopleFromNames("Ann, Bob"),
 			Events: []*model.Event{ev(model.EventReading, "2021-06-01"), ev(model.EventDropped, "2021-07-01")}},
 		{Title: "Later", ISBN13: "9780306406157", Authors: model.PeopleFromNames("C"), SeriesName: "S", SeriesNumber: 2,
-			ToRead: []*model.ToRead{{}}},
+			ToRead: []*model.ToRead{{}}, Reviews: []*model.Review{{Rating: 8, Opinion: "Good,\n\"long\" read"}}},
+		{Title: "Opinion only", ISBN13: "9780141036144", Authors: model.PeopleFromNames("D"),
+			Reviews: []*model.Review{{Opinion: "Meh"}}},
 	}
 	var buf bytes.Buffer
 	if err := writeExportCSV(&buf, books); err != nil {
 		t.Fatal(err)
 	}
 	recs := must(csv.NewReader(bytes.NewReader(buf.Bytes())).ReadAll())
-	if len(recs) != 5 || !slices.Equal(recs[0], exportColumns) {
+	if len(recs) != len(books)+1 || !slices.Equal(recs[0], exportColumns) {
 		t.Fatalf("got %d records, header %q", len(recs), recs[0])
 	}
 
@@ -69,11 +71,12 @@ func TestWriteExportCSV(t *testing.T) {
 		{ISBN: "9780441172719", Start: day("2023-01-02"), Finish: day("2023-01-15")},
 		{ISBN: "0765326353", Start: day("2024-03-01")},
 		{Start: day("2021-06-01"), Drop: day("2021-07-01")},
-		{ISBN: "9780306406157", ToRead: true},
+		{ISBN: "9780306406157", ToRead: true, Rating: 8, Opinion: "Good,\n\"long\" read"},
+		{ISBN: "9780141036144", Opinion: "Meh"},
 	}
 	for i, w := range want {
 		g, b := rows[i], books[i]
-		if g.Err != "" || g.ISBN != w.ISBN || g.ToRead != w.ToRead ||
+		if g.Err != "" || g.ISBN != w.ISBN || g.ToRead != w.ToRead || g.Rating != w.Rating || g.Opinion != w.Opinion ||
 			!g.Start.Equal(w.Start) || !g.Finish.Equal(w.Finish) || !g.Drop.Equal(w.Drop) ||
 			g.Book.Title != b.Title || g.Book.Authors != model.Names(b.Authors) || g.Book.Tags != model.Names(b.Tags) {
 			t.Errorf("row %d: %+v", i, g)
@@ -96,7 +99,7 @@ func TestHistoryFilter(t *testing.T) {
 		}
 		return b.ID
 	}
-	read, shelved, theirs := add("read"), add("shelved"), add("theirs")
+	read, shelved, theirs, rated, theirRated := add("read"), add("shelved"), add("theirs"), add("rated"), add("their rated")
 	add("untouched")
 	date := time.Date(2023, 1, 2, 0, 0, 0, 0, time.UTC)
 	for _, e := range []*model.Event{
@@ -111,6 +114,15 @@ func TestHistoryFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	for _, r := range []*model.Review{{Rating: 7, UserID: uid, BookID: rated}, {Rating: 2, UserID: other.ID, BookID: theirRated}} {
+		if err := h.db.UpsertReview(ctx, r, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.db.UpsertReview(ctx, &model.Review{Rating: 1, UserID: other.ID, BookID: rated}, false); err != nil {
+		t.Fatal(err)
+	}
+
 	books := must(h.db.ListBooks(ctx, uid, database.History(uid)))
 	var titles []string
 	for _, b := range books {
@@ -118,9 +130,12 @@ func TestHistoryFilter(t *testing.T) {
 		if model.Names(b.Tags) != "t" {
 			t.Errorf("%s: tags %q not loaded", b.Title, model.Names(b.Tags))
 		}
+		if b.Title == "rated" && (len(b.Reviews) != 1 || b.Reviews[0].Rating != 7) {
+			t.Errorf("rated: want only the user's review, got %+v", b.Reviews)
+		}
 	}
 	slices.Sort(titles)
-	if got := strings.Join(titles, ","); got != "read,shelved" {
-		t.Errorf("exported %s, want read,shelved", got)
+	if got := strings.Join(titles, ","); got != "rated,read,shelved" {
+		t.Errorf("exported %s, want rated,read,shelved", got)
 	}
 }

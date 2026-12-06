@@ -21,11 +21,12 @@ import (
 var exportColumns = []string{
 	"isbn", "title", "authors", "translators", "narrators", "tags", "summary",
 	"language", "publish_date", "publisher", "page_count", "series_name", "series_number",
-	"start_date", "finish_date", "drop_date", "to_read",
+	"start_date", "finish_date", "drop_date", "to_read", "rating", "review",
 }
 
 // writeExportCSV writes one row per book: its details, and the dates and
-// to-read shelf of the user the books' events and shelf were loaded for.
+// to-read shelf, rating and review of the user the books' events, shelf and
+// reviews were loaded for.
 func writeExportCSV(w io.Writer, books []*model.Book) error {
 	cw := csv.NewWriter(w)
 	if err := cw.Write(exportColumns); err != nil {
@@ -33,6 +34,13 @@ func writeExportCSV(w io.Writer, books []*model.Book) error {
 	}
 	for _, b := range books {
 		v := add_book.BookToBookFormValues(*b)
+		var rating, opinion string
+		if len(b.Reviews) > 0 {
+			if r := b.Reviews[0]; r.Rating > 0 {
+				rating = strconv.FormatInt(r.Rating, 10)
+			}
+			opinion = b.Reviews[0].Opinion
+		}
 		dates := map[model.EventType]string{}
 		for _, e := range b.Events {
 			dates[e.Type] = e.Date.Format(dateLayout)
@@ -41,7 +49,7 @@ func writeExportCSV(w io.Writer, books []*model.Book) error {
 			cmp.Or(b.ISBN13, b.ISBN10), v.Title, v.Authors, v.Translators, v.Narrators, v.Tags, v.Summary,
 			v.Language, v.PublishDate, v.Publisher, v.PageCount, v.SeriesName, v.SeriesNumber,
 			dates[model.EventReading], dates[model.EventFinished], dates[model.EventDropped],
-			strconv.FormatBool(len(b.ToRead) > 0),
+			strconv.FormatBool(len(b.ToRead) > 0), rating, opinion,
 		})
 		if err != nil {
 			return err

@@ -96,7 +96,7 @@ What each row does:
 - The **first row is the header** and names the columns. Names are
   case-insensitive and can come in any order.
 - **Columns you don't need can be left out.** Unknown columns (`notes`,
-  `my_rating`, …) are ignored, so an export usually only needs its columns
+  `shelves`, …) are ignored, so an export usually only needs its columns
   renamed. If a column name appears twice, the first one is used.
 - The header must have an `isbn` or a `title` column.
 - At most **2000 books** and **1 MB** per file. Split bigger libraries into
@@ -135,6 +135,11 @@ What each row does:
 | `finish_date` | `YYYY-MM-DD` | when you finished |
 | `drop_date` | `YYYY-MM-DD` | when you gave up |
 | `to_read` | `true`/`yes`/`1` or `false`/`no`/`0` (any case); blank means false | put the book on your to-read shelf; any other value makes the row invalid |
+| `rating` | whole number from `1` to `10`; blank means unrated | your rating, out of 10 stars |
+| `review` | text | your review |
+
+A rating or review you already have for the book is kept. The file's is
+only used where you have none.
 
 Reading dates must be exactly `YYYY-MM-DD`. Unlike `publish_date`, other
 spellings are not accepted.
@@ -242,6 +247,9 @@ spreadsheet:
 - Rename `Date Read` to `finish_date`, and change its `2023/01/15` to
   `2023-01-15`.
 - Set `to_read` to `true` where `Exclusive Shelf` is `to-read`.
+- Rename `My Rating` to `rating` and double it, since Goodreads rates out
+  of 5. Its `0` means unrated, so leave those blank.
+- Rename `My Review` to `review`.
 - Keep `Title` and `Author` (renamed `authors`) for books without an ISBN.
 
 Goodreads doesn't export start dates.

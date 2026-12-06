@@ -39,6 +39,9 @@ func TestParseImportCSV(t *testing.T) {
 				importLine{Line: 4, RawISBN: "0765326353", ISBN: "0765326353", ToRead: true}), ""},
 		{"book details, no ISBN", "title,authors,page_count\nNotes,\"Ann, Bob\",120\n",
 			ok(importLine{Line: 2, Book: add_book.BookFormValues{Title: "Notes", Authors: "Ann, Bob", PageCount: "120"}}), ""},
+		{"rating and review", "isbn,rating,review\n9780306406157,10,\"Great, really\"\n9780441172719,,\n",
+			ok(importLine{Line: 2, RawISBN: "9780306406157", ISBN: "9780306406157", Rating: 10, Opinion: "Great, really"},
+				importLine{Line: 3, RawISBN: "9780441172719", ISBN: "9780441172719"}), ""},
 		{"blank rows skipped", "isbn,title\n,\n9780306406157,\n",
 			ok(importLine{Line: 3, RawISBN: "9780306406157", ISBN: "9780306406157"}), ""},
 
@@ -53,6 +56,10 @@ func TestParseImportCSV(t *testing.T) {
 		{"reading and to-read", "isbn,start_date,to_read\n9780306406157,2023-02-01,yes\n",
 			ok(importLine{Line: 2, Err: "can't be on the to-read shelf"}), ""},
 		{"bad to_read", "isbn,to_read\n9780306406157,maybe\n", ok(importLine{Line: 2, Err: `to_read "maybe" is not true`}), ""},
+		{"rating 0", "isbn,rating\n9780306406157,0\n", ok(importLine{Line: 2, Err: `rating "0" is not a whole number`}), ""},
+		{"rating 11", "isbn,rating\n9780306406157,11\n", ok(importLine{Line: 2, Err: `rating "11"`}), ""},
+		{"rating 4.5", "isbn,rating\n9780306406157,4.5\n", ok(importLine{Line: 2, Err: `rating "4.5"`}), ""},
+		{"rating text", "isbn,rating\n9780306406157,abc\n", ok(importLine{Line: 2, Err: `rating "abc"`}), ""},
 		{"same book twice", "isbn,title,authors\n9780441172719,,\n0441172717,,\n,Notes,\"Ann, Bob\"\n,notes,\"bob,ann\"\n",
 			ok(importLine{Line: 2}, importLine{Line: 3, Err: "same book as line 2"},
 				importLine{Line: 4}, importLine{Line: 5, Err: "same book as line 4"}), ""},
@@ -275,6 +282,33 @@ func TestImportOne(t *testing.T) {
 	check("invalid", res, profile.ImportInvalid)
 	if res.Msg == "" || res.ISBN != "123" || res.Level() != profile.ImportError {
 		t.Errorf("invalid: %+v", res)
+	}
+
+	// a rating or review is only filled in where the user has none
+	ownReview := func(id int64) *model.Review {
+		own, _, err := h.db.GetReviews(ctx, id, uid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return own
+	}
+	if err := h.db.UpsertReview(ctx, &model.Review{Rating: 6, UserID: uid, BookID: notes}, false); err != nil {
+		t.Fatal(err)
+	}
+	reviewed := noISBN
+	reviewed.Rating, reviewed.Opinion = 9, "Good"
+	check("review", h.importOne(ctx, uid, reviewed), profile.ImportExisting)
+	if own := ownReview(notes); own.Rating != 6 || own.Opinion != "Good" {
+		t.Errorf("after import: rating %d opinion %q, want 6 and Good", own.Rating, own.Opinion)
+	}
+	reviewed.Opinion = "Changed"
+	h.importOne(ctx, uid, reviewed)
+	if own := ownReview(notes); own.Opinion != "Good" {
+		t.Errorf("opinion overwritten: %q", own.Opinion)
+	}
+	res = h.importOne(ctx, uid, parse(8, map[string]string{"isbn": isbnNoAuthor, "authors": "Someone", "rating": "3"}))
+	if own := ownReview(res.BookID); own.Rating != 3 || own.Opinion != "" {
+		t.Errorf("new review: %+v", own)
 	}
 
 	// an end date before the recorded start can't be added

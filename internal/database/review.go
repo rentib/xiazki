@@ -25,6 +25,18 @@ func (db *DB) UpsertReview(ctx context.Context, r *model.Review, withOpinion boo
 	return err
 }
 
+// FillReview sets the user's rating and opinion for a book where they have
+// none yet; existing ones are kept.
+func (db *DB) FillReview(ctx context.Context, r *model.Review) error {
+	_, err := db.NewInsert().Model(r).
+		On("CONFLICT (user_id, book_id) DO UPDATE").
+		Set("rating = COALESCE(review.rating, EXCLUDED.rating)").
+		Set("opinion = COALESCE(review.opinion, EXCLUDED.opinion)").
+		Set("updated_at = current_timestamp").
+		Exec(ctx)
+	return err
+}
+
 // GetReviews returns the user's own review (zero value if none) and everyone
 // else's, newest first.
 func (db *DB) GetReviews(ctx context.Context, bookID int64, userID uuid.UUID) (*model.Review, []*model.Review, error) {

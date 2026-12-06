@@ -71,11 +71,11 @@ var levelDot = map[ImportLevel]string{
 	ImportError: "bg-red",
 }
 
-const importExample = `isbn,title,authors,start_date,finish_date,drop_date,to_read
-9780441172719,,,2023-01-02,2023-01-15,,
-9780593099322,,,2024-03-01,,,
-9780765326355,,,,,,true
-,My Grandma's Recipes,Jane Doe,2021-06-01,,2021-07-01,`
+const importExample = `isbn,title,authors,start_date,finish_date,drop_date,to_read,rating,review
+9780441172719,,,2023-01-02,2023-01-15,,,9,"Slow start, great ending"
+9780593099322,,,2024-03-01,,,,,
+9780765326355,,,,,,true,,
+,My Grandma's Recipes,Jane Doe,2021-06-01,,2021-07-01,,4,`
 
 // ImportCard uploads a CSV of reading history; errors lists why the last
 // upload was rejected.
@@ -84,7 +84,7 @@ templ ImportCard(errors []string) {
 		<div class="space-y-1">
 			<h3 class="font-medium">Reading history</h3>
 			<p class="text-foreground3 text-sm">
-				Add books and reading dates from a CSV file. Books are looked up by ISBN.
+				Add books, reading dates, ratings and reviews from a CSV file. Books are looked up by ISBN.
 				An export can be imported again.
 			</p>
 		</div>
@@ -103,6 +103,10 @@ templ ImportCard(errors []string) {
 					<code>finish_date</code> or <code>drop_date</code> means finished or dropped.
 					<code>to_read</code> (<code>true</code>/<code>false</code>, <code>yes</code>/<code>no</code>,
 					<code>1</code>/<code>0</code>) puts the book on your to-read shelf.
+				</p>
+				<p>
+					<code>rating</code> is a whole number from 1 to 10, and <code>review</code> is text.
+					A rating or review you already have for the book is kept.
 				</p>
 				<pre class="bg-background overflow-x-auto rounded-md p-2 text-xs">{ importExample }</pre>
 			</div>

@@ -95,14 +95,16 @@ func (f BookFilter) Apply(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQu
 }
 
 // History is a ListBooks filter for an export of the user's reading history:
-// only books with the user's events or on their to-read shelf, with tags.
+// only books with the user's events or review, or on their to-read shelf,
+// with tags and the user's review.
 func History(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQuery {
 	return func(q *bun.SelectQuery) *bun.SelectQuery {
-		return q.Relation("Tags").
+		return q.Relation("Tags").Relation("Reviews", mine(userID)).
 			WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 				return q.
 					Where("EXISTS (SELECT 1 FROM events AS e WHERE e.book_id = book.id AND e.user_id = ?)", userID).
-					WhereOr("EXISTS (SELECT 1 FROM to_read AS tr WHERE tr.book_id = book.id AND tr.user_id = ?)", userID)
+					WhereOr("EXISTS (SELECT 1 FROM to_read AS tr WHERE tr.book_id = book.id AND tr.user_id = ?)", userID).
+					WhereOr("EXISTS (SELECT 1 FROM reviews AS r WHERE r.book_id = book.id AND r.user_id = ?)", userID)
 			})
 	}
 }
