@@ -119,11 +119,17 @@ func main() {
 
 	// Static files are embedded; in dev they're read from disk so CSS/JS edits
 	// show up without a rebuild.
-	static := echo.MustSubFS(web.Static, "static")
-	if !prod {
-		static = os.DirFS("web/static")
+	if prod {
+		// Embedded files have no modtime, so without this nothing is cached.
+		e.StaticFS("/static", echo.MustSubFS(web.Static, "static"), func(next echo.HandlerFunc) echo.HandlerFunc {
+			return func(c *echo.Context) error {
+				c.Response().Header().Set("Cache-Control", "public, max-age=86400")
+				return next(c)
+			}
+		})
+	} else {
+		e.StaticFS("/static", os.DirFS("web/static"))
 	}
-	e.StaticFS("/static", static)
 
 	// ~10 attempts per minute per IP, bursts of 10
 	authLimit := middleware.RateLimiter(middleware.NewRateLimiterMemoryStoreWithConfig(
