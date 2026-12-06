@@ -58,6 +58,7 @@ func main() {
 	h, err := handler.NewHandler(database, handler.Config{
 		CoversDir:         coversDir,
 		GoogleBooksAPIKey: os.Getenv("XIAZKI_GOOGLE_BOOKS_API_KEY"),
+		HardcoverAPIKey:   os.Getenv("XIAZKI_HARDCOVER_API_KEY"),
 		SecureCookies:     prod,
 		OpenRegistration:  os.Getenv("XIAZKI_REGISTRATION") == "open",
 		OIDC:              sso,
@@ -79,6 +80,7 @@ func main() {
 		"auth", authMode,
 		"registration", env("XIAZKI_REGISTRATION", "closed"),
 		"google_books", os.Getenv("XIAZKI_GOOGLE_BOOKS_API_KEY") != "",
+		"hardcover", os.Getenv("XIAZKI_HARDCOVER_API_KEY") != "",
 	)
 
 	e := echo.New()

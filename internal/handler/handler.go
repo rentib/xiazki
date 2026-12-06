@@ -17,6 +17,7 @@ import (
 	"xiazki/internal/services/amazon"
 	"xiazki/internal/services/bibliotekanarodowa"
 	"xiazki/internal/services/googlebooks"
+	"xiazki/internal/services/hardcover"
 	"xiazki/internal/services/openlibrary"
 	"xiazki/web/template/layout"
 
@@ -46,8 +47,9 @@ type CoverFinder interface {
 type Config struct {
 	CoversDir         string // where cover images are stored
 	GoogleBooksAPIKey string
-	SecureCookies     bool // set Secure on cookies (HTTPS)
-	OpenRegistration  bool // anyone may register; otherwise only the first user
+	HardcoverAPIKey   string // Hardcover is skipped when empty
+	SecureCookies     bool   // set Secure on cookies (HTTPS)
+	OpenRegistration  bool   // anyone may register; otherwise only the first user
 	// SSO login; nil when not configured. When set, it replaces passwords
 	// and the provider's groups decide who may sign in, and as what.
 	OIDC           *oidc.Client
@@ -70,17 +72,18 @@ func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Trust order: autofill merges answers for the same edition taking each
+	// field from the earliest source that has it.
+	fetchers := []Fetcher{bibliotekanarodowa.NewFetcher()}
+	if cfg.HardcoverAPIKey != "" {
+		fetchers = append(fetchers, hardcover.NewFetcher(cfg.HardcoverAPIKey))
+	}
+	fetchers = append(fetchers, googlebooks.NewFetcher(cfg.GoogleBooksAPIKey), openlibrary.NewFetcher())
 	h := &Handler{
-		db:     db,
-		cfg:    cfg,
-		covers: store,
-		// Trust order: autofill merges answers for the same edition taking
-		// each field from the earliest source that has it.
-		fetcher: []Fetcher{
-			bibliotekanarodowa.NewFetcher(),
-			googlebooks.NewFetcher(cfg.GoogleBooksAPIKey),
-			openlibrary.NewFetcher(),
-		},
+		db:          db,
+		cfg:         cfg,
+		covers:      store,
+		fetcher:     fetchers,
 		coverFinder: amazon.NewCovers(),
 	}
 	h.sweepCovers(context.Background())
