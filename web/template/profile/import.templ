@@ -82,9 +82,10 @@ const importExample = `isbn,title,authors,start_date,finish_date,drop_date,to_re
 templ ImportCard(errors []string) {
 	<div id="import" class={ c.Card + " space-y-4" }>
 		<div class="space-y-1">
-			<h3 class="font-medium">Import reading history</h3>
+			<h3 class="font-medium">Reading history</h3>
 			<p class="text-foreground3 text-sm">
 				Add books and reading dates from a CSV file. Books are looked up by ISBN.
+				An export can be imported again.
 			</p>
 		</div>
 		<details class="text-foreground2 group text-sm">
@@ -124,6 +125,7 @@ templ ImportCard(errors []string) {
 			}
 			<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full" }>Import</button>
 		</form>
+		<a href="/profile/export" download hx-boost="false" class={ c.Btn("blue") + " flex min-h-11 w-full items-center justify-center" }>Export</a>
 	</div>
 }
 

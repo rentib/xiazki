@@ -160,6 +160,7 @@ func main() {
 	e.GET("/covers/:name", h.GetCover, auth)
 	e.GET("/add_book/autofill/sse", h.GetAddBookAutofillSSE, auth) // EventSource can't set headers
 	e.GET("/profile/import/:token/sse", h.GetProfileImportSSE, auth)
+	e.GET("/profile/export", h.GetProfileExport, auth)
 
 	// htmx fragments and mutations
 	e.GET("/add_book/autofill", h.GetAddBookAutofill, auth, hx)
