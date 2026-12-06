@@ -25,16 +25,15 @@ const coverTimeout = 10 * time.Second
 func lookupISBN(ctx context.Context, fetchers []Fetcher, finder CoverFinder, isbn string) (*model.Book, error) {
 	v := autofill.AutofillFormValues{ISBN: isbn}
 	answers := make([]*model.Book, len(fetchers))
+	hint := newHint(fetchers)
 	var wg sync.WaitGroup
 	for i, f := range fetchers {
 		wg.Go(func() {
 			ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 			defer cancel()
-			books, err := lookupFunc(f, v)(ctx)
+			books, err := lookupFunc(f, i, v, hint)(ctx)
 			if err != nil {
-				if !errors.Is(err, httpjson.ErrNotFound) && ctx.Err() == nil {
-					slog.Warn("isbn lookup failed", "source", f.Name(), "isbn", isbn, "error", err)
-				}
+				logLookupErr(ctx, "isbn lookup failed", err, "source", f.Name(), "isbn", isbn)
 				return
 			}
 			answers[i] = books[0]
@@ -77,4 +76,12 @@ func findCover(ctx context.Context, finder CoverFinder, b *model.Book) string {
 		return ""
 	}
 	return u
+}
+
+// logLookupErr logs a source's failure; not finding the book and a
+// cancelled request are not failures.
+func logLookupErr(ctx context.Context, msg string, err error, attrs ...any) {
+	if !errors.Is(err, httpjson.ErrNotFound) && ctx.Err() == nil {
+		slog.Warn(msg, append(attrs, "error", err)...)
+	}
 }

@@ -300,3 +300,84 @@ func TestImportJobs(t *testing.T) {
 		t.Error("expired job taken")
 	}
 }
+
+// fakeIdentifier finds books by ISBN only when given their title, and
+// records the hint it got.
+type fakeIdentifier struct {
+	fakeFetcher
+	got *[2]string
+}
+
+func (f fakeIdentifier) GetISBN(context.Context, string) (*model.Book, error) {
+	return nil, httpjson.ErrNotFound
+}
+
+func (f fakeIdentifier) Identify(ctx context.Context, isbn, title, author string) (*model.Book, error) {
+	*f.got = [2]string{title, author}
+	if b, ok := f.books[isbn]; ok && b.Title == title {
+		return &model.Book{Title: b.Title, SeriesName: "Kroniki Diuny"}, nil
+	}
+	return nil, httpjson.ErrNotFound
+}
+
+func TestLookupISBNIdentifier(t *testing.T) {
+	ctx := context.Background()
+	var got [2]string
+	id := fakeIdentifier{fakeFetcher{books: map[string]*model.Book{isbnDune: {Title: "Diuna"}}}, &got}
+	plain := fakeFetcher{books: map[string]*model.Book{isbnDune: {Title: "Diuna", Authors: model.PeopleFromNames("Frank Herbert")}}}
+
+	b, err := lookupISBN(ctx, []Fetcher{id, plain}, nil, isbnDune)
+	if err != nil || b.SeriesName != "Kroniki Diuny" || b.ISBN13 != isbnDune {
+		t.Fatalf("b = %+v, err = %v", b, err)
+	}
+	if got != [2]string{"Diuna", "Frank Herbert"} {
+		t.Errorf("hint = %q", got)
+	}
+	// No plain fetcher knows the ISBN: the identifier gives up, not hangs.
+	got = [2]string{}
+	if _, err := lookupISBN(ctx, []Fetcher{id, fakeFetcher{err: errors.New("boom")}}, nil, isbnDune); !errors.Is(err, httpjson.ErrNotFound) || got != [2]string{} {
+		t.Errorf("err = %v, hint = %q", err, got)
+	}
+	// Only identifiers: nothing to wait for.
+	if _, err := lookupISBN(ctx, []Fetcher{id}, nil, isbnDune); !errors.Is(err, httpjson.ErrNotFound) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestHintTrustOrder(t *testing.T) {
+	id := fakeIdentifier{}
+	fs := []Fetcher{fakeFetcher{}, id, fakeFetcher{}}
+	ready := func(h *hint) bool {
+		select {
+		case <-h.ready:
+			return true
+		default:
+			return false
+		}
+	}
+	less := &model.Book{Title: "Wiedzmin Ostatnie zyczenie"}
+	more := &model.Book{Title: "Ostatnie życzenie", Authors: model.PeopleFromNames("Andrzej Sapkowski")}
+
+	h := newHint(fs)
+	h.done(2, less)
+	if ready(h) {
+		t.Fatal("ready before the more trusted fetcher is done")
+	}
+	h.done(0, more)
+	if title, author, ok := h.wait(context.Background()); !ok || title != more.Title || author != "Andrzej Sapkowski" {
+		t.Errorf("hint = %q %q %v", title, author, ok)
+	}
+
+	h = newHint(fs)
+	h.done(2, less)
+	h.done(0, nil) // the trusted one has nothing: fall back to the next answer
+	if title, _, ok := h.wait(context.Background()); !ok || title != less.Title {
+		t.Errorf("fallback hint = %q %v", title, ok)
+	}
+
+	h = newHint(fs)
+	h.done(0, more) // most trusted answered: no need to wait for the rest
+	if !ready(h) {
+		t.Error("not ready after the most trusted answer")
+	}
+}

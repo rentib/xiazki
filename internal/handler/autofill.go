@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -94,18 +92,17 @@ func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 	}
 
 	matches := make(chan match)
+	hint := newHint(h.fetcher)
 	var wg sync.WaitGroup
 	for i, f := range h.fetcher {
-		lookup := lookupFunc(f, v)
+		lookup := lookupFunc(f, i, v, hint)
 		if lookup == nil {
 			continue
 		}
 		wg.Go(func() {
 			books, err := lookup(ctx)
 			if err != nil {
-				if !errors.Is(err, httpjson.ErrNotFound) && ctx.Err() == nil {
-					slog.Warn("autofill lookup failed", "source", f.Name(), "error", err)
-				}
+				logLookupErr(ctx, "autofill lookup failed", err, "source", f.Name())
 				return
 			}
 			for _, b := range books {
@@ -192,12 +189,25 @@ func (h *Handler) matchItem(e *edition, oob bool) templ.Component {
 }
 
 // lookupFunc returns how f answers the request, or nil when it can't (a
-// search on a source without one).
-func lookupFunc(f Fetcher, v autofill.AutofillFormValues) func(context.Context) ([]*model.Book, error) {
+// search on a source without one). For an ISBN, the answer (or failure) of
+// plain fetcher i goes to hint, which an Identifier waits on.
+func lookupFunc(f Fetcher, i int, v autofill.AutofillFormValues, hint *hint) func(context.Context) ([]*model.Book, error) {
 	if v.ISBN != "" {
 		isbn10, isbn13 := utils.ISBNPair(v.ISBN)
+		id, isIdentifier := f.(Identifier)
 		return func(ctx context.Context) ([]*model.Book, error) {
-			b, err := f.GetISBN(ctx, v.ISBN)
+			var b *model.Book
+			var err error
+			if isIdentifier {
+				title, author, ok := hint.wait(ctx)
+				if !ok {
+					return nil, httpjson.ErrNotFound
+				}
+				b, err = id.Identify(ctx, v.ISBN, title, author)
+			} else {
+				b, err = f.GetISBN(ctx, v.ISBN)
+				hint.done(i, b)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -213,6 +223,79 @@ func lookupFunc(f Fetcher, v autofill.AutofillFormValues) func(context.Context) 
 	return func(ctx context.Context) ([]*model.Book, error) {
 		return s.Search(ctx, v.Title, v.Author, searchLimit)
 	}
+}
+
+// hint hands Identifiers the title and first author of the most trusted
+// answer to an ISBN lookup: it is ready once some fetcher has answered and
+// every more trusted one is done, or with nothing once all are done.
+type hint struct {
+	mu            sync.Mutex
+	state         []*model.Book // per fetcher: pending (nil), none or an answer
+	title, author string
+	ready         chan struct{}
+	closed        bool
+}
+
+// none marks a fetcher that is done without an answer (or an Identifier,
+// which gives none).
+var none = &model.Book{}
+
+func newHint(fetchers []Fetcher) *hint {
+	h := &hint{state: make([]*model.Book, len(fetchers)), ready: make(chan struct{})}
+	for i, f := range fetchers {
+		if _, ok := f.(Identifier); ok {
+			h.state[i] = none
+		}
+	}
+	h.mu.Lock()
+	h.check()
+	h.mu.Unlock()
+	return h
+}
+
+// done records fetcher i's answer, nil when it had none.
+func (h *hint) done(i int, b *model.Book) {
+	if b == nil || b.Title == "" {
+		b = none
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.state[i] = b
+	h.check()
+}
+
+func (h *hint) check() {
+	if h.closed {
+		return
+	}
+	for _, b := range h.state {
+		switch {
+		case b == nil:
+			return // a more trusted fetcher may still answer
+		case b != none:
+			h.title = b.Title
+			if len(b.Authors) > 0 {
+				h.author = b.Authors[0].Name
+			}
+		default:
+			continue
+		}
+		break
+	}
+	h.closed = true
+	close(h.ready)
+}
+
+// wait returns the hint, ok false when no fetcher found the book.
+func (h *hint) wait(ctx context.Context) (title, author string, ok bool) {
+	select {
+	case <-h.ready:
+	case <-ctx.Done():
+		return "", "", false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.title, h.author, h.title != ""
 }
 
 // startSSE sends the headers of an event stream.

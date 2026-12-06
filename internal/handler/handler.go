@@ -18,6 +18,7 @@ import (
 	"xiazki/internal/services/bibliotekanarodowa"
 	"xiazki/internal/services/googlebooks"
 	"xiazki/internal/services/hardcover"
+	"xiazki/internal/services/lubimyczytac"
 	"xiazki/internal/services/openlibrary"
 	"xiazki/web/template/layout"
 
@@ -36,6 +37,14 @@ type Fetcher interface {
 // (at least one non-empty), returning up to limit best matches first.
 type Searcher interface {
 	Search(ctx context.Context, title, author string, limit int) ([]*model.Book, error)
+}
+
+// Identifier is a Fetcher whose site can't be searched by ISBN: given the
+// title and author another source found for the ISBN, it finds the book and
+// checks the ISBN is the book's or one of its editions'. Its GetISBN never
+// finds anything.
+type Identifier interface {
+	Identify(ctx context.Context, isbn, title, author string) (*model.Book, error)
 }
 
 // CoverFinder looks only for a cover image URL by (normalized, valid) ISBN.
@@ -74,7 +83,7 @@ func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
 	}
 	// Trust order: autofill merges answers for the same edition taking each
 	// field from the earliest source that has it.
-	fetchers := []Fetcher{bibliotekanarodowa.NewFetcher()}
+	fetchers := []Fetcher{bibliotekanarodowa.NewFetcher(), lubimyczytac.NewFetcher()}
 	if cfg.HardcoverAPIKey != "" {
 		fetchers = append(fetchers, hardcover.NewFetcher(cfg.HardcoverAPIKey))
 	}

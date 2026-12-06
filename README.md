@@ -17,7 +17,7 @@ features, but at least it deals with the aforementioned problems :-).
 - [x] listing books
 - [x] adding books
 - [x] editing books
-- [x] getting book metadata from ISBN ([openlibrary](https://openlibrary.org/), [googlebooks](https://books.google.com/), [Hardcover](https://hardcover.app/) with an API key)
+- [x] getting book metadata from ISBN or title ([Biblioteka Narodowa](https://data.bn.org.pl/), [lubimyczytac](https://lubimyczytac.pl/), [Hardcover](https://hardcover.app/) (with an API key), [googlebooks](https://books.google.com/), [openlibrary](https://openlibrary.org/))
 - [x] events (*reading*/*finished*/*dropped*)
 - [x] book reviews
 - [x] dark mode and color schemes
@@ -144,9 +144,10 @@ spellings are not accepted.
 - **With an ISBN:** if the library already has the book, it's used as it is
   and the file's book details are ignored. Books are shared by all users, so
   an import never changes them. Otherwise the ISBN is looked up in every
-  source (Biblioteka Narodowa, Hardcover, Google Books, Open Library), like
-  autofill does, and the cover is downloaded. If no source has a cover, Amazon's
-  image server is tried as a last resort (also in autofill):
+  source (Biblioteka Narodowa, Lubimyczytać, Hardcover, Google Books, Open
+  Library), like autofill does, and the cover is downloaded. If no source
+  has a cover, Amazon's image server is tried as a last resort (also in
+  autofill):
   - Book details in the file **take priority** over what the sources found,
     field by field. Fields you leave empty are filled from the sources.
   - The book keeps **your** ISBN, even if a source answers with another
