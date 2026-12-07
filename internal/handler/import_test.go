@@ -70,7 +70,7 @@ func TestParseImportCSV(t *testing.T) {
 		{"bad quoting", "isbn\n\"978\"0306406157\n", nil, "Line 2"},
 	}
 	for _, tt := range tests {
-		got, errs := parseImportCSV(strings.NewReader(tt.csv))
+		got, errs := parseImportCSV(context.Background(), strings.NewReader(tt.csv))
 		if tt.wantErr != "" {
 			if len(errs) != 1 || !strings.Contains(errs[0], tt.wantErr) || got != nil {
 				t.Errorf("%s: errs = %q, want one containing %q", tt.name, errs, tt.wantErr)
@@ -105,7 +105,7 @@ func TestParseImportCSVTooMany(t *testing.T) {
 	for range maxImportRows + 1 {
 		b.WriteString("9780306406157\n")
 	}
-	if _, errs := parseImportCSV(strings.NewReader(b.String())); len(errs) != 1 || !strings.Contains(errs[0], "Too many") {
+	if _, errs := parseImportCSV(context.Background(), strings.NewReader(b.String())); len(errs) != 1 || !strings.Contains(errs[0], "Too many") {
 		t.Errorf("errs = %q", errs)
 	}
 }
@@ -212,7 +212,7 @@ func TestImportOne(t *testing.T) {
 	}})
 	day := func(s string) time.Time { return must(time.Parse(dateLayout, s)) }
 	parse := func(line int, fields map[string]string) importLine {
-		return parseImportRow(line, func(c string) string { return fields[c] })
+		return parseImportRow(ctx, line, func(c string) string { return fields[c] })
 	}
 	get := func(id int64) *model.Book { return must(h.db.GetBook(ctx, id, uid)) }
 	check := func(name string, res profile.ImportResult, want profile.ImportOutcome) {

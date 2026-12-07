@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"encoding/csv"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -58,7 +57,7 @@ type importLine struct {
 //
 // Problems with single rows mark those rows invalid; errs is only for a
 // file that can't be imported at all.
-func parseImportCSV(r io.Reader) (rows []importLine, errs []string) {
+func parseImportCSV(ctx context.Context, r io.Reader) (rows []importLine, errs []string) {
 	cr := csv.NewReader(r)
 	cr.FieldsPerRecord = -1
 	cr.TrimLeadingSpace = true
@@ -66,10 +65,10 @@ func parseImportCSV(r io.Reader) (rows []importLine, errs []string) {
 
 	header, err := cr.Read()
 	if errors.Is(err, io.EOF) {
-		return nil, []string{"The file is empty"}
+		return nil, []string{profile.ImportEmpty(ctx)}
 	}
 	if err != nil {
-		return nil, []string{csvError(err)}
+		return nil, []string{csvError(ctx, err)}
 	}
 	col := map[string]int{}
 	for i, name := range header {
@@ -81,7 +80,7 @@ func parseImportCSV(r io.Reader) (rows []importLine, errs []string) {
 	_, hasISBN := col["isbn"]
 	_, hasTitle := col["title"]
 	if !hasISBN && !hasTitle {
-		return nil, []string{`The header row needs an "isbn" or a "title" column`}
+		return nil, []string{profile.ImportNoKeyColumn(ctx)}
 	}
 
 	seen := map[string]int{} // book key -> line
@@ -91,16 +90,16 @@ func parseImportCSV(r io.Reader) (rows []importLine, errs []string) {
 			break
 		}
 		if err != nil {
-			return nil, []string{csvError(err)}
+			return nil, []string{csvError(ctx, err)}
 		}
 		if strings.TrimSpace(strings.Join(rec, "")) == "" {
 			continue // a row of empty fields
 		}
 		if len(rows) == maxImportRows {
-			return nil, []string{fmt.Sprintf("Too many rows: at most %d books per import", maxImportRows)}
+			return nil, []string{profile.ImportTooMany(ctx, maxImportRows)}
 		}
 		line, _ := cr.FieldPos(0)
-		row := parseImportRow(line, func(name string) string {
+		row := parseImportRow(ctx, line, func(name string) string {
 			if i, ok := col[name]; ok && i < len(rec) {
 				return strings.TrimSpace(rec[i])
 			}
@@ -109,7 +108,7 @@ func parseImportCSV(r io.Reader) (rows []importLine, errs []string) {
 		if row.Err == "" {
 			key := row.key()
 			if prev, dup := seen[key]; dup {
-				row.Err = fmt.Sprintf("same book as line %d", prev)
+				row.Err = profile.ImportSameBook(ctx, prev)
 			} else {
 				seen[key] = line
 			}
@@ -117,7 +116,7 @@ func parseImportCSV(r io.Reader) (rows []importLine, errs []string) {
 		rows = append(rows, row)
 	}
 	if len(rows) == 0 {
-		return nil, []string{"The file has no books"}
+		return nil, []string{profile.ImportNoBooks(ctx)}
 	}
 	return rows, nil
 }
@@ -135,7 +134,7 @@ func (row importLine) key() string {
 }
 
 // parseImportRow reads one row's fields (get returns "" for absent ones).
-func parseImportRow(line int, get func(column string) string) importLine {
+func parseImportRow(ctx context.Context, line int, get func(column string) string) importLine {
 	row := importLine{Line: line, RawISBN: get("isbn")}
 	row.Book = add_book.BookFormValues{
 		Title:        get("title"),
@@ -152,26 +151,26 @@ func parseImportRow(line int, get func(column string) string) importLine {
 		SeriesNumber: get("series_number"),
 		CoverURL:     get("cover_url"),
 	}
-	invalid := func(format string, args ...any) importLine {
-		row.Err = fmt.Sprintf(format, args...)
+	invalid := func(msg string) importLine {
+		row.Err = msg
 		return row
 	}
 
 	if row.RawISBN != "" {
 		isbn, err := utils.StringToISBN(row.RawISBN)
 		if err != nil {
-			return invalid("invalid ISBN %q", row.RawISBN)
+			return invalid(profile.ImportBadISBN(ctx, row.RawISBN))
 		}
 		row.ISBN = isbn
 	} else if row.Book.Title == "" || len(model.SplitNames(row.Book.Authors)) == 0 {
 		// Without an ISBN the edition is unknown, so nothing is looked up.
-		return invalid("without an ISBN, title and authors are needed")
+		return invalid(profile.ImportNeedTitleAuthors(ctx))
 	}
-	errs := row.Book.Validate(context.Background()) // import messages are English for now
+	errs := row.Book.Validate(ctx)
 	delete(errs, "title") // both may come from the lookup
 	delete(errs, "authors")
 	if fields := slices.Sorted(maps.Keys(errs)); len(fields) > 0 {
-		return invalid("%s: %s", fields[0], strings.ToLower(errs[fields[0]]))
+		return invalid(profile.ImportBadField(ctx, fields[0], errs[fields[0]]))
 	}
 
 	for _, d := range []struct {
@@ -181,7 +180,7 @@ func parseImportRow(line int, get func(column string) string) importLine {
 		if v := get(d.column); v != "" {
 			t, err := time.Parse(dateLayout, v)
 			if err != nil {
-				return invalid("invalid %s %q, use YYYY-MM-DD", d.column, v)
+				return invalid(profile.ImportBadDate(ctx, d.column, v))
 			}
 			*d.dst = t
 		}
@@ -191,12 +190,12 @@ func parseImportRow(line int, get func(column string) string) importLine {
 	case "true", "yes", "1":
 		row.ToRead = true
 	default:
-		return invalid("to_read %q is not true, false, yes, no, 1 or 0", v)
+		return invalid(profile.ImportBadToRead(ctx, v))
 	}
 	if v := get("rating"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 1 || n > 10 {
-			return invalid("rating %q is not a whole number from 1 to 10", v)
+			return invalid(profile.ImportBadRating(ctx, v))
 		}
 		row.Rating = n
 	}
@@ -205,15 +204,15 @@ func parseImportRow(line int, get func(column string) string) importLine {
 	end, endColumn := row.Finish, "finish_date"
 	if !row.Drop.IsZero() {
 		if !row.Finish.IsZero() {
-			return invalid("a book can't be both finished and dropped")
+			return invalid(profile.ImportFinishedDropped(ctx))
 		}
 		end, endColumn = row.Drop, "drop_date"
 	}
 	if !row.Start.IsZero() && !end.IsZero() && end.Before(row.Start) {
-		return invalid("%s is before start_date", endColumn)
+		return invalid(profile.ImportEndBeforeStart(ctx, endColumn))
 	}
 	if row.ToRead && !row.Start.IsZero() && end.IsZero() {
-		return invalid("a book being read can't be on the to-read shelf")
+		return invalid(profile.ImportReadingToRead(ctx))
 	}
 	return row
 }
@@ -226,12 +225,12 @@ func joinMsg(prev, msg string) string {
 	return prev + "; " + msg
 }
 
-func csvError(err error) string {
+func csvError(ctx context.Context, err error) string {
 	var pe *csv.ParseError
 	if errors.As(err, &pe) {
-		return fmt.Sprintf("Line %d: %v", pe.StartLine, pe.Err)
+		return profile.ImportBadCSV(ctx, pe.StartLine, pe.Err)
 	}
-	return "Couldn't read the file"
+	return profile.ImportUnreadable(ctx)
 }
 
 // importOne adds the row's book unless the library already has it, then
@@ -249,7 +248,7 @@ func (h *Handler) importOne(ctx context.Context, userID uuid.UUID, row importLin
 		if ctx.Err() == nil { // else the import was stopped and nobody sees this
 			slog.Error("import row", "line", row.Line, "isbn", row.ISBN, "error", err)
 		}
-		res.Outcome, res.Msg = profile.ImportFailed, "something went wrong"
+		res.Outcome, res.Msg = profile.ImportFailed, profile.ImportRowFailed(ctx)
 		return res
 	}
 
@@ -289,12 +288,12 @@ func (h *Handler) importOne(ctx context.Context, userID uuid.UUID, row importLin
 			return res
 		}
 		if row.ISBN != "" && !found {
-			res.Msg = "not found online, details from the file"
+			res.Msg = profile.ImportNotOnline(ctx)
 		}
 		if b.CoverURL != "" {
 			if b.Cover, err = h.covers.Fetch(ctx, b.CoverURL); err != nil {
 				slog.Warn("import cover", "line", row.Line, "url", b.CoverURL, "error", err)
-				res.Msg = joinMsg(res.Msg, "cover couldn't be downloaded")
+				res.Msg = joinMsg(res.Msg, profile.ImportNoCover(ctx))
 			}
 			b.CoverURL = ""
 		}
@@ -323,7 +322,7 @@ func (h *Handler) importOne(ctx context.Context, userID uuid.UUID, row importLin
 	}
 	if err := h.shelve(ctx, userID, id, row); err != nil {
 		if errors.Is(err, database.ErrEventConflict) {
-			res.Outcome, res.Msg = profile.ImportFailed, "dates conflict with ones you already have"
+			res.Outcome, res.Msg = profile.ImportFailed, profile.ImportDatesConflict(ctx)
 			return res
 		}
 		return fail(err)
@@ -413,14 +412,14 @@ func (h *Handler) GetProfileImport(c *echo.Context) error {
 func (h *Handler) PostProfileImport(c *echo.Context) error {
 	fh, err := c.FormFile("file")
 	if err != nil {
-		return Render(c, profile.ImportCard([]string{"Choose a CSV file"}))
+		return Render(c, profile.ImportCard([]string{profile.ImportChooseFile(c.Request().Context())}))
 	}
 	f, err := fh.Open()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	rows, errs := parseImportCSV(f)
+	rows, errs := parseImportCSV(c.Request().Context(), f)
 	if len(errs) > 0 {
 		return Render(c, profile.ImportCard(errs))
 	}
@@ -435,7 +434,7 @@ func (h *Handler) GetProfileImportSSE(c *echo.Context) error {
 	user := currentUser(c)
 	job := h.imports.take(c.Param("token"), user.ID)
 	if job == nil {
-		return echo.NewHTTPError(http.StatusNotFound, "Import expired, upload the file again")
+		return echo.NewHTTPError(http.StatusNotFound, profile.ImportExpired(c.Request().Context()))
 	}
 	ctx, cancel := context.WithCancel(c.Request().Context())
 	defer cancel()

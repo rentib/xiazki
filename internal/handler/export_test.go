@@ -19,7 +19,7 @@ import (
 func TestExportColumnsImportable(t *testing.T) {
 	var read []string
 	// a valid row, so parsing reaches the dates and to_read
-	parseImportRow(1, func(c string) string {
+	parseImportRow(context.Background(), 1, func(c string) string {
 		read = append(read, c)
 		if c == "isbn" {
 			return "9780306406157"
@@ -63,7 +63,7 @@ func TestWriteExportCSV(t *testing.T) {
 		t.Fatalf("got %d records, header %q", len(recs), recs[0])
 	}
 
-	rows, errs := parseImportCSV(&buf)
+	rows, errs := parseImportCSV(context.Background(), &buf)
 	if len(errs) > 0 || len(rows) != len(books) {
 		t.Fatalf("re-import: %d rows, errs %q", len(rows), errs)
 	}

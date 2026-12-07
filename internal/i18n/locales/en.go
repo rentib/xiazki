@@ -1,6 +1,7 @@
 package locales
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -248,6 +249,30 @@ var en = Messages{
 		Warned:    func(n int) string { return strconv.Itoa(n) + " with warnings" },
 		Failed:    func(n int) string { return strconv.Itoa(n) + " failed" },
 		Again:     "Import another file",
+
+		ChooseFile:  "Choose a CSV file",
+		Empty:       "The file is empty",
+		NoKeyColumn: `The header row needs an "isbn" or a "title" column`,
+		TooMany:     func(max int) string { return fmt.Sprintf("Too many rows: at most %d books per import", max) },
+		NoBooks:     "The file has no books",
+		Unreadable:  "Couldn't read the file",
+		BadCSV:      func(line int, err error) string { return fmt.Sprintf("Line %d: %v", line, err) },
+		Expired:     "Import expired, upload the file again",
+
+		BadISBN:          func(raw string) string { return fmt.Sprintf("invalid ISBN %q", raw) },
+		NeedTitleAuthors: "without an ISBN, title and authors are needed",
+		BadField:         func(column, msg string) string { return column + ": " + strings.ToLower(msg) },
+		BadDate:          func(column, v string) string { return fmt.Sprintf("invalid %s %q, use YYYY-MM-DD", column, v) },
+		BadToRead:        func(v string) string { return fmt.Sprintf("to_read %q is not true, false, yes, no, 1 or 0", v) },
+		BadRating:        func(v string) string { return fmt.Sprintf("rating %q is not a whole number from 1 to 10", v) },
+		FinishedDropped:  "a book can't be both finished and dropped",
+		EndBeforeStart:   func(column string) string { return column + " is before start_date" },
+		ReadingToRead:    "a book being read can't be on the to-read shelf",
+		SameBook:         func(line int) string { return "same book as line " + strconv.Itoa(line) },
+		RowFailed:        "something went wrong",
+		NotOnline:        "not found online, details from the file",
+		NoCover:          "cover couldn't be downloaded",
+		DatesConflict:    "dates conflict with ones you already have",
 		Outcomes: Outcomes{
 			Added:      "added",
 			Existing:   "already in library",

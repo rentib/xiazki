@@ -273,6 +273,32 @@ type Import struct {
 	Failed        func(n int) string
 	Again         string
 	Outcomes      Outcomes
+
+	// Why a whole file is refused.
+	ChooseFile  string
+	Empty       string
+	NoKeyColumn string
+	TooMany     func(max int) string
+	NoBooks     string
+	Unreadable  string
+	BadCSV      func(line int, err error) string
+	Expired     string
+
+	// Why a row failed, or a warning about an imported one.
+	BadISBN          func(raw string) string
+	NeedTitleAuthors string
+	BadField         func(column, msg string) string // msg is the book form's
+	BadDate          func(column, value string) string
+	BadToRead        func(value string) string
+	BadRating        func(value string) string
+	FinishedDropped  string
+	EndBeforeStart   func(column string) string
+	ReadingToRead    string
+	SameBook         func(line int) string
+	RowFailed        string
+	NotOnline        string
+	NoCover          string
+	DatesConflict    string
 }
 
 // Outcomes names what importing a row did (profile.ImportOutcome).

@@ -71,6 +71,31 @@ func outcomeLabel(ctx context.Context, o ImportOutcome) string {
 	return string(o)
 }
 
+// Import messages: why a file is refused, why a row failed, or a warning
+// about an imported row. The handler checks; these say it.
+func ImportChooseFile(ctx context.Context) string { return i18n.T(ctx).Import.ChooseFile }
+func ImportEmpty(ctx context.Context) string { return i18n.T(ctx).Import.Empty }
+func ImportNoKeyColumn(ctx context.Context) string { return i18n.T(ctx).Import.NoKeyColumn }
+func ImportTooMany(ctx context.Context, max int) string { return i18n.T(ctx).Import.TooMany(max) }
+func ImportNoBooks(ctx context.Context) string { return i18n.T(ctx).Import.NoBooks }
+func ImportUnreadable(ctx context.Context) string { return i18n.T(ctx).Import.Unreadable }
+func ImportBadCSV(ctx context.Context, line int, err error) string { return i18n.T(ctx).Import.BadCSV(line, err) }
+func ImportExpired(ctx context.Context) string { return i18n.T(ctx).Import.Expired }
+func ImportBadISBN(ctx context.Context, raw string) string { return i18n.T(ctx).Import.BadISBN(raw) }
+func ImportNeedTitleAuthors(ctx context.Context) string { return i18n.T(ctx).Import.NeedTitleAuthors }
+func ImportBadField(ctx context.Context, column, msg string) string { return i18n.T(ctx).Import.BadField(column, msg) }
+func ImportBadDate(ctx context.Context, column, value string) string { return i18n.T(ctx).Import.BadDate(column, value) }
+func ImportBadToRead(ctx context.Context, value string) string { return i18n.T(ctx).Import.BadToRead(value) }
+func ImportBadRating(ctx context.Context, value string) string { return i18n.T(ctx).Import.BadRating(value) }
+func ImportFinishedDropped(ctx context.Context) string { return i18n.T(ctx).Import.FinishedDropped }
+func ImportEndBeforeStart(ctx context.Context, column string) string { return i18n.T(ctx).Import.EndBeforeStart(column) }
+func ImportReadingToRead(ctx context.Context) string { return i18n.T(ctx).Import.ReadingToRead }
+func ImportSameBook(ctx context.Context, line int) string { return i18n.T(ctx).Import.SameBook(line) }
+func ImportRowFailed(ctx context.Context) string { return i18n.T(ctx).Import.RowFailed }
+func ImportNotOnline(ctx context.Context) string { return i18n.T(ctx).Import.NotOnline }
+func ImportNoCover(ctx context.Context) string { return i18n.T(ctx).Import.NoCover }
+func ImportDatesConflict(ctx context.Context) string { return i18n.T(ctx).Import.DatesConflict }
+
 // Full class names, so Tailwind finds them.
 var levelText = map[ImportLevel]string{
 	ImportOK:    "text-green",
