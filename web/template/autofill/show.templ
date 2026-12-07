@@ -10,6 +10,7 @@ import (
 
 	"xiazki/internal/i18n"
 	"xiazki/internal/model"
+	"xiazki/internal/utils"
 	"xiazki/web/template/add_book"
 	c "xiazki/web/template/components"
 )
@@ -35,6 +36,32 @@ func (v AutofillFormValues) Query() string {
 		q.Set("author", v.Author)
 	}
 	return q.Encode()
+}
+
+// Parse reads an autofill request: a valid ISBN looks that edition up,
+// otherwise a title and/or author searches. ok is false when there is
+// nothing to look up; errs explains why once the form has been submitted.
+func Parse(ctx context.Context, q url.Values) (v AutofillFormValues, errs map[string]string, ok bool) {
+	v = AutofillFormValues{
+		ISBN:   strings.TrimSpace(q.Get("isbn")),
+		Title:  strings.TrimSpace(q.Get("title")),
+		Author: strings.TrimSpace(q.Get("author")),
+	}
+	_, submitted := q["isbn"]
+	switch {
+	case v.ISBN != "":
+		isbn, err := utils.StringToISBN(v.ISBN)
+		if err != nil {
+			return v, map[string]string{"isbn": i18n.T(ctx).Autofill.BadISBN}, false
+		}
+		v.ISBN = isbn
+		return v, nil, true
+	case v.Title != "" || v.Author != "":
+		return v, nil, true
+	case submitted:
+		return v, map[string]string{"isbn": i18n.T(ctx).Autofill.Empty}, false
+	}
+	return v, nil, false
 }
 
 type Data struct {

@@ -157,6 +157,9 @@ var en = Messages{
 		Select:     "Select",
 		NoMatches:  "No matches found",
 
+		BadISBN: "Invalid ISBN format",
+		Empty:   "Enter an ISBN, or a title and/or author",
+
 		CoverOf:     func(title string) string { return "Cover of " + title },
 		ISBNOf:      func(isbn string) string { return "ISBN " + isbn },
 		PageCount:   func(n int64) string { return strconv.FormatInt(n, 10) + " p" },

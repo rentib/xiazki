@@ -6,7 +6,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,34 +24,8 @@ import (
 // searchLimit caps the matches each source returns for a title/author search.
 const searchLimit = 8
 
-// parseAutofill reads an autofill request: a valid ISBN looks that edition
-// up, otherwise a title and/or author searches. ok is false when there is
-// nothing to look up; errs explains why once the form has been submitted.
-func parseAutofill(q url.Values) (v autofill.AutofillFormValues, errs map[string]string, ok bool) {
-	v = autofill.AutofillFormValues{
-		ISBN:   strings.TrimSpace(q.Get("isbn")),
-		Title:  strings.TrimSpace(q.Get("title")),
-		Author: strings.TrimSpace(q.Get("author")),
-	}
-	_, submitted := q["isbn"]
-	switch {
-	case v.ISBN != "":
-		isbn, err := utils.StringToISBN(v.ISBN)
-		if err != nil {
-			return v, map[string]string{"isbn": "Invalid ISBN format"}, false
-		}
-		v.ISBN = isbn
-		return v, nil, true
-	case v.Title != "" || v.Author != "":
-		return v, nil, true
-	case submitted:
-		return v, map[string]string{"isbn": "Enter an ISBN, or a title and/or author"}, false
-	}
-	return v, nil, false
-}
-
 func (h *Handler) GetAddBookAutofill(c *echo.Context) error {
-	v, errs, ok := parseAutofill(c.QueryParams())
+	v, errs, ok := autofill.Parse(c.Request().Context(), c.QueryParams())
 	if !ok {
 		return Render(c, autofill.AutofillModal(autofill.Data{Values: v, Errors: errs}))
 	}
@@ -79,7 +52,7 @@ type edition struct {
 // cover finder and are re-sent if it has one. A final "close" event replaces
 // the spinner.
 func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
-	v, _, ok := parseAutofill(c.QueryParams())
+	v, _, ok := autofill.Parse(c.Request().Context(), c.QueryParams())
 	if !ok {
 		return echo.ErrBadRequest
 	}

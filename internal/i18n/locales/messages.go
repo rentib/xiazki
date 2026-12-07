@@ -173,6 +173,9 @@ type Autofill struct {
 	Select     string
 	NoMatches  string
 
+	BadISBN string
+	Empty   string // submitted with nothing to look up
+
 	CoverOf     func(title string) string // cover alt text
 	ISBNOf      func(isbn string) string
 	PageCount   func(n int64) string // short, in the compact summary line
