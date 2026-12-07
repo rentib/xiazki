@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"fmt"
 
+	"xiazki/internal/i18n"
 	"xiazki/web/template/layout"
 	"xiazki/internal/model"
 	"xiazki/internal/charts"
@@ -18,7 +19,7 @@ type Data struct {
 }
 
 templ Show(data Data) {
-	@layout.Base("Reviews") {
+	@layout.Base(i18n.T(ctx).Reviews.Title) {
 		<div class="mx-auto max-w-3xl space-y-8 px-4 sm:px-0">
 			@Header(data)
 			@UserReview(data.UserReview)
@@ -35,24 +36,24 @@ templ Header(data Data) {
 	<div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-6 [grid-template-areas:'cover_title'_'stats_stats'] sm:grid-cols-[15rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr] sm:gap-x-8 sm:gap-y-4 sm:[grid-template-areas:'cover_title'_'cover_stats']">
 		// Fixed 2:3 frame; the cover is scaled to fit inside, never cropped.
 		<a href={ href } class="flex aspect-[2/3] min-h-0 w-28 items-center justify-center [grid-area:cover] sm:w-full">
-			<img src={ data.Book.CoverSrc() } alt={ "Cover of " + data.Book.Title } class="max-h-full max-w-full rounded-md shadow-md"/>
+			<img src={ data.Book.CoverSrc() } alt={ i18n.T(ctx).Reviews.CoverOf(data.Book.Title) } class="max-h-full max-w-full rounded-md shadow-md"/>
 		</a>
 		<div class="min-w-0 self-center [grid-area:title] sm:self-start">
-			<p class="text-foreground3 text-xs font-semibold uppercase tracking-wide">Reviews</p>
+			<p class="text-foreground3 text-xs font-semibold uppercase tracking-wide">{ i18n.T(ctx).Reviews.Title }</p>
 			<h1 class="wrap-break-word text-2xl font-bold sm:text-3xl"><a href={ href } class="hover:underline">{ data.Book.Title }</a></h1>
 			@c.People(data.Book.Authors, "text-foreground2 hover:text-blue")
 		</div>
 		<div class="min-w-0 space-y-2 [grid-area:stats]">
 			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 				if s.RatingsCount == 0 {
-					<span class="text-foreground3 text-lg">No ratings yet</span>
+					<span class="text-foreground3 text-lg">{ i18n.T(ctx).Reviews.NoRatings }</span>
 				} else {
 					<div class="flex items-center gap-1">
 						@c.IconStar("text-yellow h-7 w-7")
 						<span class="text-3xl font-bold">{ fmt.Sprintf("%.1f", s.AverageRating) }</span>
 						<span class="text-foreground3 text-xl">/ 10</span>
 					</div>
-					<span class="text-foreground3">· { plural(s.RatingsCount, "rating", "ratings") }</span>
+					<span class="text-foreground3">· { i18n.T(ctx).Reviews.Ratings(s.RatingsCount) }</span>
 				}
 			</div>
 			if s.RatingsCount > 0 {
@@ -62,32 +63,25 @@ templ Header(data Data) {
 	</div>
 }
 
-func plural(n int64, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return strconv.FormatInt(n, 10) + " " + many
-}
-
 // UserReview: the rating picker is radio inputs styled by .star-input in
 // input.css (fill up to the checked star; on hover, preview up to the
 // hovered one instead).
 templ UserReview(r *model.Review) {
 	<section>
-		<h2 class="mb-4 text-2xl font-semibold">Your Review</h2>
+		<h2 class="mb-4 text-2xl font-semibold">{ i18n.T(ctx).Reviews.YourReview }</h2>
 		<form hx-post={ c.U("/book/", r.BookID, "/review") } class="bg-card space-y-6 rounded-lg p-4 shadow-md sm:p-6">
 			<fieldset class="star-input flex min-w-0 justify-center">
-				<legend class="sr-only">Your rating</legend>
+				<legend class="sr-only">{ i18n.T(ctx).Reviews.YourRating }</legend>
 				for i := 1; i <= 10; i++ {
 					<label class="relative flex h-11 max-w-12 flex-1 items-center justify-center">
-						<input class="absolute inset-0 h-full w-full cursor-pointer opacity-0" type="radio" name="rating" value={ strconv.Itoa(i) } checked?={ r.Rating == int64(i) } aria-label={ strconv.Itoa(i) + " of 10" }/>
+						<input class="absolute inset-0 h-full w-full cursor-pointer opacity-0" type="radio" name="rating" value={ strconv.Itoa(i) } checked?={ r.Rating == int64(i) } aria-label={ i18n.T(ctx).Reviews.OutOf10(i) }/>
 						@c.IconStar("pointer-events-none aspect-square w-full max-w-10")
 					</label>
 				}
 			</fieldset>
-			<textarea id="form-field-opinion" name="opinion" rows="5" placeholder="Write your review here..." aria-label="Your review" class={ c.Field }>{ r.Opinion }</textarea>
+			<textarea id="form-field-opinion" name="opinion" rows="5" placeholder={ i18n.T(ctx).Reviews.ReviewHint } aria-label={ i18n.T(ctx).Reviews.ReviewLabel } class={ c.Field }>{ r.Opinion }</textarea>
 			<div class="flex justify-end">
-				<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full sm:w-auto" }>Submit Review</button>
+				<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full sm:w-auto" }>{ i18n.T(ctx).Reviews.Submit }</button>
 			</div>
 		</form>
 	</section>
@@ -96,7 +90,7 @@ templ UserReview(r *model.Review) {
 templ OtherReviews(reviews []*model.Review) {
 	if len(reviews) > 0 {
 		<section>
-			<h2 class="mb-4 text-2xl font-semibold">Other Reviews</h2>
+			<h2 class="mb-4 text-2xl font-semibold">{ i18n.T(ctx).Reviews.OtherReviews }</h2>
 			<div class="bg-card text-card-foreground divide-y rounded-lg px-4 shadow-md sm:px-6">
 				for _, r := range reviews {
 					<div class="py-4">

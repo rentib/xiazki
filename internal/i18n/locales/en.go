@@ -244,4 +244,23 @@ var en = Messages{
 		Password:       "Password",
 		Create:         "Create",
 	},
+
+	Reviews: Reviews{
+		Title:     "Reviews",
+		CoverOf:   func(title string) string { return "Cover of " + title },
+		NoRatings: "No ratings yet",
+		Ratings: func(n int64) string {
+			if n == 1 {
+				return "1 rating"
+			}
+			return strconv.FormatInt(n, 10) + " ratings"
+		},
+		YourReview:   "Your Review",
+		YourRating:   "Your rating",
+		OutOf10:      func(n int) string { return strconv.Itoa(n) + " of 10" },
+		ReviewHint:   "Write your review here...",
+		ReviewLabel:  "Your review",
+		Submit:       "Submit Review",
+		OtherReviews: "Other Reviews",
+	},
 }

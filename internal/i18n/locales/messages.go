@@ -21,6 +21,7 @@ type Messages struct {
 	Profile    Profile
 	Import     Import
 	Admin      Admin
+	Reviews    Reviews
 }
 
 type Layout struct {
@@ -279,4 +280,19 @@ type Admin struct {
 	CreateUser     string
 	Password       string
 	Create         string
+}
+
+// Reviews is a book's reviews page.
+type Reviews struct {
+	Title        string
+	CoverOf      func(title string) string // cover alt text
+	NoRatings    string
+	Ratings      func(n int64) string
+	YourReview   string
+	YourRating   string // rating picker label
+	OutOf10      func(n int) string
+	ReviewHint   string // placeholder
+	ReviewLabel  string
+	Submit       string
+	OtherReviews string
 }
