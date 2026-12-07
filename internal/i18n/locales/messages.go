@@ -20,6 +20,7 @@ type Messages struct {
 	Auth       Auth
 	Profile    Profile
 	Import     Import
+	Admin      Admin
 }
 
 type Layout struct {
@@ -261,4 +262,21 @@ type Outcomes struct {
 	Incomplete string
 	Invalid    string
 	Failed     string
+}
+
+// Admin is the admin page: the user list and the create-user form.
+type Admin struct {
+	Title          string
+	Users          string
+	Username       string
+	Role           string
+	Joined         string
+	RoleUser       string
+	RoleAdmin      string
+	Enable         string
+	Disable        string
+	ConfirmDisable func(username string) string
+	CreateUser     string
+	Password       string
+	Create         string
 }

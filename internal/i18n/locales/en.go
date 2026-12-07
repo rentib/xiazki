@@ -228,4 +228,20 @@ var en = Messages{
 			Failed:     "error",
 		},
 	},
+
+	Admin: Admin{
+		Title:          "Admin",
+		Users:          "Users",
+		Username:       "Username",
+		Role:           "Role",
+		Joined:         "Joined",
+		RoleUser:       "user",
+		RoleAdmin:      "admin",
+		Enable:         "Enable",
+		Disable:        "Disable",
+		ConfirmDisable: func(username string) string { return "Disable " + username + "? They will be logged out." },
+		CreateUser:     "Create user",
+		Password:       "Password",
+		Create:         "Create",
+	},
 }

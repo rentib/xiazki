@@ -1,6 +1,9 @@
 package admin
 
 import (
+	"context"
+
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
@@ -14,10 +17,21 @@ type Data struct {
 	SSO    bool // users come from SSO; no creating them here
 }
 
+// role names a user's role in ctx's language.
+func role(ctx context.Context, r model.Role) string {
+	switch r {
+	case model.RoleUser:
+		return i18n.T(ctx).Admin.RoleUser
+	case model.RoleAdmin:
+		return i18n.T(ctx).Admin.RoleAdmin
+	}
+	return string(r)
+}
+
 templ Show(data Data) {
-	@layout.Base("Admin") {
+	@layout.Base(i18n.T(ctx).Admin.Title) {
 		<div class="mx-auto max-w-3xl space-y-6 px-4">
-			<h1 class="text-2xl font-bold">Users</h1>
+			<h1 class="text-2xl font-bold">{ i18n.T(ctx).Admin.Users }</h1>
 			@Users(data)
 		</div>
 	}
@@ -31,9 +45,9 @@ templ Users(data Data) {
 			<table class="w-full text-left text-sm">
 				<thead class="text-foreground2 border-b">
 					<tr>
-						<th class="px-3 py-2 sm:px-4">Username</th>
-						<th class="px-3 py-2 sm:px-4">Role</th>
-						<th class="hidden px-3 py-2 sm:table-cell sm:px-4">Joined</th>
+						<th class="px-3 py-2 sm:px-4">{ i18n.T(ctx).Admin.Username }</th>
+						<th class="px-3 py-2 sm:px-4">{ i18n.T(ctx).Admin.Role }</th>
+						<th class="hidden px-3 py-2 sm:table-cell sm:px-4">{ i18n.T(ctx).Admin.Joined }</th>
 						<th class="px-3 py-2 sm:px-4"></th>
 					</tr>
 				</thead>
@@ -41,7 +55,7 @@ templ Users(data Data) {
 					for _, u := range data.Users {
 						<tr class="border-b last:border-0">
 							<td class={ "break-all px-3 py-2 sm:px-4", templ.KV("text-foreground3 line-through", u.Disabled) }>{ u.Username }</td>
-							<td class="px-3 py-2 sm:px-4">{ string(u.Role) }</td>
+							<td class="px-3 py-2 sm:px-4">{ role(ctx, u.Role) }</td>
 							<td class="hidden whitespace-nowrap px-3 py-2 sm:table-cell sm:px-4">{ u.CreatedAt.Format("Jan 2, 2006") }</td>
 							<td class="px-3 py-2 text-right sm:px-4">
 								if u.ID != data.Me.ID {
@@ -52,13 +66,13 @@ templ Users(data Data) {
 										hx-target="#admin-users"
 										hx-swap="outerHTML"
 										if !u.Disabled {
-											hx-confirm={ "Disable " + u.Username + "? They will be logged out." }
+											hx-confirm={ i18n.T(ctx).Admin.ConfirmDisable(u.Username) }
 										}
 									>
 										if u.Disabled {
-											Enable
+											{ i18n.T(ctx).Admin.Enable }
 										} else {
-											Disable
+											{ i18n.T(ctx).Admin.Disable }
 										}
 									</button>
 								}
@@ -75,10 +89,10 @@ templ Users(data Data) {
 				hx-target="#admin-users"
 				hx-swap="outerHTML"
 			>
-				<h2 class="text-lg font-semibold">Create user</h2>
-				@c.Input("username", "Username", "", "text", data.Errors, data.Values["username"])
-				@c.Input("password", "Password", "", "password", data.Errors, "")
-				<button type="submit" class={ c.Btn("blue") + " w-full" }>Create</button>
+				<h2 class="text-lg font-semibold">{ i18n.T(ctx).Admin.CreateUser }</h2>
+				@c.Input("username", i18n.T(ctx).Admin.Username, "", "text", data.Errors, data.Values["username"])
+				@c.Input("password", i18n.T(ctx).Admin.Password, "", "password", data.Errors, "")
+				<button type="submit" class={ c.Btn("blue") + " w-full" }>{ i18n.T(ctx).Admin.Create }</button>
 			</form>
 		}
 	</div>
