@@ -6,7 +6,7 @@ import "time"
 
 // All lists every supported language. English is first: it is the default
 // and must fill every field; the others fall back to it for what they omit.
-var All = []*Messages{&en}
+var All = []*Messages{&en, &pl}
 
 // Messages holds every user-facing string the app shows. Code reads text only
 // through these fields, via i18n.T.

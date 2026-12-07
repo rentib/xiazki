@@ -83,7 +83,7 @@ templ Show(data Data) {
 			<div class={ c.Card + " flex flex-wrap items-center justify-between gap-4" }>
 				<div>
 					<h3 class="font-medium">{ data.User.Username }</h3>
-					<p class="text-foreground3 text-sm">{ i18n.T(ctx).Profile.Joined(i18n.T(ctx).Month(data.User.CreatedAt)) }</p>
+					<p class="text-foreground3 text-sm">{ i18n.T(ctx).Profile.Joined(i18n.T(ctx).Date(data.User.CreatedAt)) }</p>
 				</div>
 				<div class="flex gap-2">
 					if data.User.IsAdmin() {
