@@ -1,8 +1,10 @@
 package components
 
 import (
+	"context"
 	"fmt"
 
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 )
 
@@ -52,6 +54,19 @@ var EventColor = map[model.EventType]string{
 	model.EventFinished: "border-blue-light bg-blue",
 	model.EventReading:  "border-green-light bg-green",
 	model.EventDropped:  "border-red-light bg-red",
+}
+
+// EventLabel is an event type's name in ctx's language.
+func EventLabel(ctx context.Context, t model.EventType) string {
+	switch t {
+	case model.EventFinished:
+		return i18n.T(ctx).Components.Event.Finished
+	case model.EventReading:
+		return i18n.T(ctx).Components.Event.Reading
+	case model.EventDropped:
+		return i18n.T(ctx).Components.Event.Dropped
+	}
+	return string(t)
 }
 
 const (

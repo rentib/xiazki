@@ -11,4 +11,15 @@ var en = Messages{
 		Profile:     "Profile",
 		BackToBooks: "Back to books",
 	},
+
+	Components: Components{
+		Cancel:  "Cancel",
+		NoBooks: "No books found.",
+		ToRead:  "To Read",
+		Event: Events{
+			Finished: "Finished",
+			Reading:  "Reading",
+			Dropped:  "Dropped",
+		},
+	},
 }

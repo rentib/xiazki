@@ -11,7 +11,8 @@ var All = []*Messages{&en}
 type Messages struct {
 	Lang string // BCP 47 tag, e.g. "en"
 
-	Layout Layout
+	Layout     Layout
+	Components Components
 }
 
 type Layout struct {
@@ -19,4 +20,19 @@ type Layout struct {
 	AddBook     string
 	Profile     string
 	BackToBooks string
+}
+
+// Components is text in shared UI pieces (web/template/components).
+type Components struct {
+	Cancel  string
+	NoBooks string
+	ToRead  string // badge on a book on the to-read shelf
+	Event   Events
+}
+
+// Events names the event types.
+type Events struct {
+	Finished string
+	Reading  string
+	Dropped  string
 }

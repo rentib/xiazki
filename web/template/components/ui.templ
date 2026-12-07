@@ -1,6 +1,9 @@
 package components
 
-import "xiazki/internal/model"
+import (
+	"xiazki/internal/i18n"
+	"xiazki/internal/model"
+)
 
 templ Input(name, label, placeholder, typ string, errors map[string]string, value string) {
 	@InputAttrs(name, label, placeholder, typ, errors, value, nil)
@@ -54,7 +57,7 @@ templ ModalCard(title string) {
 // ModalActions is the Cancel + submit row of a modal form.
 templ ModalActions(submit string) {
 	<div class="flex justify-end gap-2">
-		<button type="button" class={ Btn("gray") } data-close-modal>Cancel</button>
+		<button type="button" class={ Btn("gray") } data-close-modal>{ i18n.T(ctx).Components.Cancel }</button>
 		<button type="submit" class={ Btn("blue") }>{ submit }</button>
 	</div>
 }
@@ -85,7 +88,7 @@ templ People(people []*model.Person, class string) {
 templ BookList(books []*model.Book) {
 	<div id="book-list" class="px-4 py-6 sm:px-0">
 		if len(books) == 0 {
-			<p class="text-foreground3 py-12 text-center">No books found.</p>
+			<p class="text-foreground3 py-12 text-center">{ i18n.T(ctx).Components.NoBooks }</p>
 		} else {
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-6 md:grid-cols-4 lg:grid-cols-5">
 				for _, b := range books {
@@ -100,7 +103,7 @@ templ BookList(books []*model.Book) {
 // baseline at the bottom of a 3:4 frame.
 templ BookCard(b *model.Book) {
 	{{ href := templ.SafeURL(U("/book/", b.ID)) }}
-	{{ badge := "whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium text-card capitalize sm:px-3 sm:py-1 sm:text-sm " }}
+	{{ badge := "whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium text-card sm:px-3 sm:py-1 sm:text-sm " }}
 	<div class="bg-card text-card-foreground flex h-full w-full max-w-xs flex-col items-center rounded-lg shadow-md transition-all duration-300 hover:shadow-2xl">
 		<a href={ href } class="aspect-3/4 flex min-h-0 w-full items-end justify-center px-3 pt-3 sm:px-4 sm:pt-4">
 			<img src={ b.CoverSrc() } alt={ b.Title } class="max-h-full max-w-full rounded-sm shadow-md"/>
@@ -116,9 +119,9 @@ templ BookCard(b *model.Book) {
 				}
 				if len(b.Events) > 0 {
 					{{ e := b.Events[len(b.Events)-1] }}
-					<div class={ badge + EventColor[e.Type] }>{ e.Type }</div>
+					<div class={ badge + EventColor[e.Type] }>{ EventLabel(ctx, e.Type) }</div>
 				} else if b.IsToRead() {
-					<div class={ badge + "border-yellow-light bg-yellow" }>to read</div>
+					<div class={ badge + "border-yellow-light bg-yellow" }>{ i18n.T(ctx).Components.ToRead }</div>
 				}
 			</div>
 		</div>
