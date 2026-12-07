@@ -8,9 +8,11 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
+	"context"
 	"errors"
 	"time"
 
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	c "xiazki/web/template/components"
 )
@@ -21,14 +23,14 @@ type EventFormValues struct {
 }
 
 // ToEvent validates the form and builds an event (without user/book IDs).
-func (e EventFormValues) ToEvent() (*model.Event, error) {
+func (e EventFormValues) ToEvent(ctx context.Context) (*model.Event, error) {
 	t := model.EventType(e.Type)
 	if !t.Valid() {
-		return nil, errors.New("Unknown event type")
+		return nil, errors.New(i18n.T(ctx).Book.UnknownEventType)
 	}
 	date, err := time.Parse("2006-01-02", e.Date)
 	if err != nil {
-		return nil, errors.New("Invalid date")
+		return nil, errors.New(i18n.T(ctx).Book.InvalidDate)
 	}
 	return &model.Event{Type: t, Date: date}, nil
 }
@@ -77,7 +79,7 @@ func AddEventModal(bookID int64) templ.Component {
 			var templ_7745c5c3_Var3 string
 			templ_7745c5c3_Var3, templ_7745c5c3_Err = templruntime.NewAttributeExpression(c.U("/book/", bookID, "/add_event")).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/book/event.templ`, Line: 39, Col: 81}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/book/event.templ`, Line: 41, Col: 81}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var3)
 			if templ_7745c5c3_Err != nil {
@@ -96,7 +98,7 @@ func AddEventModal(bookID int64) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var4 = []any{checkedColor[t] + " border-gray has-checked:text-background cursor-pointer rounded-md border px-4 py-2 text-sm capitalize has-checked:border-transparent"}
+					var templ_7745c5c3_Var4 = []any{checkedColor[t] + " border-gray has-checked:text-background cursor-pointer rounded-md border px-4 py-2 text-sm has-checked:border-transparent"}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var4...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -131,7 +133,7 @@ func AddEventModal(bookID int64) templ.Component {
 				var templ_7745c5c3_Var6 string
 				templ_7745c5c3_Var6, templ_7745c5c3_Err = templruntime.NewAttributeExpression(string(t)).Resolve(ctx)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/book/event.templ`, Line: 43, Col: 70}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/book/event.templ`, Line: 45, Col: 70}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var6)
 				if templ_7745c5c3_Err != nil {
@@ -152,9 +154,9 @@ func AddEventModal(bookID int64) templ.Component {
 					return templ_7745c5c3_Err
 				}
 				var templ_7745c5c3_Var7 string
-				templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(t)
+				templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(c.EventLabel(ctx, t))
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/book/event.templ`, Line: 44, Col: 9}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `web/template/book/event.templ`, Line: 46, Col: 28}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 				if templ_7745c5c3_Err != nil {
@@ -169,11 +171,11 @@ func AddEventModal(bookID int64) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = c.Input("date", "Date", "", "date", nil, time.Now().Format("2006-01-02")).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = c.Input("date", i18n.T(ctx).Book.Date, "", "date", nil, time.Now().Format("2006-01-02")).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = c.ModalActions("Add Event").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = c.ModalActions(i18n.T(ctx).Book.AddEvent).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -183,7 +185,7 @@ func AddEventModal(bookID int64) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = c.ModalCard("Add Event").Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = c.ModalCard(i18n.T(ctx).Book.AddEvent).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

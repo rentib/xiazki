@@ -14,6 +14,7 @@ type Messages struct {
 	Layout     Layout
 	Components Components
 	Books      Books
+	Book       Book
 }
 
 type Layout struct {
@@ -51,4 +52,45 @@ type Books struct {
 	Dropped    string
 	ToRead     string
 	Unread     string
+}
+
+// Book is the book page and its add-event modal.
+type Book struct {
+	Authors     string
+	Publisher   string
+	ISBN        string
+	Pages       string
+	Published   string
+	Series      string
+	Language    string
+	Summary     string
+	ShowMore    string
+	ShowLess    string
+	Translators string
+	Narrators   string
+	Tags        string
+
+	Events             string
+	DeleteEvent        string // button label
+	ConfirmDeleteEvent string
+
+	AddEvent      string
+	AddEventHint  string // button tooltip
+	Edit          string
+	EditHint      string
+	Delete        string
+	DeleteHint    string
+	ConfirmDelete string
+	ToRead        string
+	ToReadHint    string
+	OnShelf       string
+	OnShelfHint   string
+	NoRatings     string
+	Reviews       func(n int64) string
+	Ratings       func(n int64) string
+	YourRating    string
+
+	Date             string // add-event modal
+	UnknownEventType string
+	InvalidDate      string
 }

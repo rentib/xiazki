@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	"xiazki/internal/query"
 	c "xiazki/web/template/components"
@@ -31,7 +32,7 @@ templ Show(data Data) {
 			<h1 class="wrap-break-word text-2xl font-bold [grid-area:title] sm:text-3xl">{ b.Title }</h1>
 			@actions(b)
 			<dl class="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-3 [grid-area:details]">
-				@row("Authors") {
+				@row(i18n.T(ctx).Book.Authors) {
 					<div class="flex flex-wrap gap-2">
 						for _, a := range b.Authors {
 							<a href={ templ.SafeURL(c.U("/person/", a.ID)) } class="hover:opacity-80">
@@ -40,12 +41,12 @@ templ Show(data Data) {
 						}
 					</div>
 				}
-				@meta("Publisher", b.Publisher)
-				@meta("ISBN", cmp.Or(b.ISBN13, b.ISBN10))
-				@meta("Pages", num(b.PageCount))
-				@meta("Published", b.PublishDateDisplay())
-				@meta("Series", series(b))
-				@meta("Language", b.Language)
+				@meta(i18n.T(ctx).Book.Publisher, b.Publisher)
+				@meta(i18n.T(ctx).Book.ISBN, cmp.Or(b.ISBN13, b.ISBN10))
+				@meta(i18n.T(ctx).Book.Pages, num(b.PageCount))
+				@meta(i18n.T(ctx).Book.Published, b.PublishDateDisplay())
+				@meta(i18n.T(ctx).Book.Series, series(b))
+				@meta(i18n.T(ctx).Book.Language, b.Language)
 			</dl>
 			<div id="review-section" class="rounded-lg border p-6 [grid-area:rating]" hx-get={ c.U("/book/", b.ID, "/stats") } hx-trigger="load">
 				<div class="flex justify-center p-4">
@@ -56,20 +57,20 @@ templ Show(data Data) {
 		<div class="space-y-6 border-t p-4 md:p-8">
 			if b.Summary != "" {
 				<div>
-					@c.Heading("Summary")
+					@c.Heading(i18n.T(ctx).Book.Summary)
 					<input type="checkbox" id="summary-toggle" class="peer hidden"/>
 					<article class="prose text-foreground1 line-clamp-4 max-w-none whitespace-pre-line peer-checked:line-clamp-none">{ b.Summary }</article>
-					<label for="summary-toggle" class="text-blue cursor-pointer text-sm font-medium hover:underline peer-checked:hidden">Show more</label>
-					<label for="summary-toggle" class="text-blue hidden cursor-pointer text-sm font-medium hover:underline peer-checked:inline">Show less</label>
+					<label for="summary-toggle" class="text-blue cursor-pointer text-sm font-medium hover:underline peer-checked:hidden">{ i18n.T(ctx).Book.ShowMore }</label>
+					<label for="summary-toggle" class="text-blue hidden cursor-pointer text-sm font-medium hover:underline peer-checked:inline">{ i18n.T(ctx).Book.ShowLess }</label>
 				</div>
 			}
 			<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-				@names("Translators", b.Translators)
-				@names("Narrators", b.Narrators)
+				@names(i18n.T(ctx).Book.Translators, b.Translators)
+				@names(i18n.T(ctx).Book.Narrators, b.Narrators)
 			</div>
 			if len(b.Tags) > 0 {
 				<div>
-					@c.Heading("Tags")
+					@c.Heading(i18n.T(ctx).Book.Tags)
 					<div class="flex flex-wrap gap-2">
 						for _, t := range b.Tags {
 							<a href={ templ.SafeURL("/books?q=" + url.QueryEscape(query.TagTerm(t.Name))) } class="hover:opacity-80">
@@ -82,14 +83,14 @@ templ Show(data Data) {
 		</div>
 		if len(b.Events) > 0 {
 			<div class="border-t p-4 md:p-8">
-				<h2 class="mb-6 text-2xl font-semibold">Events</h2>
+				<h2 class="mb-6 text-2xl font-semibold">{ i18n.T(ctx).Book.Events }</h2>
 				for _, e := range b.Events {
 					<div class="bg-card text-card-foreground mb-4 flex items-center justify-between rounded-lg px-4 py-2">
 						<div>
-							<span class="font-semibold capitalize">{ e.Type }</span>
+							<span class="font-semibold">{ c.EventLabel(ctx, e.Type) }</span>
 							<span class="ml-2">{ e.Date.Format("January 2, 2006") }</span>
 						</div>
-						<button class={ c.Outline("red") + " flex h-11 w-11 items-center justify-center p-0!" } aria-label="Delete event" hx-delete={ c.U("/event/", e.ID) } hx-confirm="Delete this event?">
+						<button class={ c.Outline("red") + " flex h-11 w-11 items-center justify-center p-0!" } aria-label={ i18n.T(ctx).Book.DeleteEvent } hx-delete={ c.U("/event/", e.ID) } hx-confirm={ i18n.T(ctx).Book.ConfirmDeleteEvent }>
 							@c.IconTrash()
 						</button>
 					</div>
@@ -144,9 +145,9 @@ templ names(title string, people []*model.Person) {
 templ actions(b *model.Book) {
 	<div class="grid auto-cols-fr grid-flow-col gap-2 [grid-area:actions]">
 		<div class="@container">
-			<button class={ c.Action("blue") } title="Add event" hx-get={ c.U("/book/", b.ID, "/add_event") } hx-target="#modal">
+			<button class={ c.Action("blue") } title={ i18n.T(ctx).Book.AddEventHint } hx-get={ c.U("/book/", b.ID, "/add_event") } hx-target="#modal">
 				@c.IconPlus()
-				<span class={ c.ActionLabel }>Add Event</span>
+				<span class={ c.ActionLabel }>{ i18n.T(ctx).Book.AddEvent }</span>
 			</button>
 		</div>
 		if len(b.Events) == 0 {
@@ -155,16 +156,16 @@ templ actions(b *model.Book) {
 			</div>
 		}
 		<div class="@container">
-			<a class={ c.ActionOutline("green") } title="Edit book" href={ templ.SafeURL(c.U("/book/", b.ID, "/edit")) }>
+			<a class={ c.ActionOutline("green") } title={ i18n.T(ctx).Book.EditHint } href={ templ.SafeURL(c.U("/book/", b.ID, "/edit")) }>
 				@c.IconPencil()
-				<span class={ c.ActionLabel }>Edit</span>
+				<span class={ c.ActionLabel }>{ i18n.T(ctx).Book.Edit }</span>
 			</a>
 		</div>
 		if u := layout.User(ctx); u != nil && u.IsAdmin() {
 			<div class="@container">
-				<button class={ c.ActionOutline("red") } title="Delete book" hx-delete={ c.U("/book/", b.ID) } hx-confirm="Are you sure you want to delete this book?">
+				<button class={ c.ActionOutline("red") } title={ i18n.T(ctx).Book.DeleteHint } hx-delete={ c.U("/book/", b.ID) } hx-confirm={ i18n.T(ctx).Book.ConfirmDelete }>
 					@c.IconTrash()
-					<span class={ c.ActionLabel }>Delete</span>
+					<span class={ c.ActionLabel }>{ i18n.T(ctx).Book.Delete }</span>
 				</button>
 			</div>
 		}
@@ -174,14 +175,14 @@ templ actions(b *model.Book) {
 // ToReadButton toggles the book on the user's to-read shelf.
 templ ToReadButton(id int64, on bool) {
 	if on {
-		<button class={ c.ActionOutline("onshelf") } title="Remove from your to-read shelf" hx-delete={ c.U("/book/", id, "/to_read") } hx-swap="outerHTML">
+		<button class={ c.ActionOutline("onshelf") } title={ i18n.T(ctx).Book.OnShelfHint } hx-delete={ c.U("/book/", id, "/to_read") } hx-swap="outerHTML">
 			@c.IconBookmark(true)
-			<span class={ c.ActionLabel }>On shelf</span>
+			<span class={ c.ActionLabel }>{ i18n.T(ctx).Book.OnShelf }</span>
 		</button>
 	} else {
-		<button class={ c.ActionOutline("yellow") } title="Add to your to-read shelf" hx-post={ c.U("/book/", id, "/to_read") } hx-swap="outerHTML">
+		<button class={ c.ActionOutline("yellow") } title={ i18n.T(ctx).Book.ToReadHint } hx-post={ c.U("/book/", id, "/to_read") } hx-swap="outerHTML">
 			@c.IconBookmark(false)
-			<span class={ c.ActionLabel }>To read</span>
+			<span class={ c.ActionLabel }>{ i18n.T(ctx).Book.ToRead }</span>
 		</button>
 	}
 }
@@ -191,7 +192,7 @@ templ Stats(bookID int64, s model.ReviewStats) {
 	{{ op := templ.SafeURL(c.U("/book/", bookID, "/reviews")) }}
 	<div class="text-center">
 		if s.RatingsCount == 0 {
-			<div class="text-foreground3 mb-3 text-lg">No ratings yet</div>
+			<div class="text-foreground3 mb-3 text-lg">{ i18n.T(ctx).Book.NoRatings }</div>
 		} else {
 			<div class="mb-3 flex items-center justify-center gap-2 text-2xl font-bold">
 				@c.IconStar("text-yellow h-7 w-7")
@@ -200,11 +201,11 @@ templ Stats(bookID int64, s model.ReviewStats) {
 			</div>
 		}
 		<div class="text-foreground3 mb-6 text-sm">
-			<a class={ link } href={ op }>{ s.OpinionsCount } Reviews</a>
+			<a class={ link } href={ op }>{ i18n.T(ctx).Book.Reviews(s.OpinionsCount) }</a>
 			<span class="text-foreground4 mx-4">·</span>
-			<a class={ link } href={ op }>{ s.RatingsCount } Ratings</a>
+			<a class={ link } href={ op }>{ i18n.T(ctx).Book.Ratings(s.RatingsCount) }</a>
 		</div>
-		<h3 class="mb-4 border-t pt-6 text-lg font-semibold">Your Rating</h3>
+		<h3 class="mb-4 border-t pt-6 text-lg font-semibold">{ i18n.T(ctx).Book.YourRating }</h3>
 		<div class="group flex flex-row-reverse justify-center">
 			for i := 10; i >= 1; i-- {
 				<div

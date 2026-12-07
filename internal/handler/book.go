@@ -234,7 +234,7 @@ func (h *Handler) PostBookAddEvent(c *echo.Context, id int64) error {
 	if err := bind(c, &v); err != nil {
 		return err
 	}
-	e, err := v.ToEvent()
+	e, err := v.ToEvent(c.Request().Context())
 	if err != nil {
 		return echo.NewHTTPError(http.StatusUnprocessableEntity, err.Error())
 	}
