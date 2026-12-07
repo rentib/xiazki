@@ -1,6 +1,10 @@
 package profile
 
 import (
+	"cmp"
+	"context"
+
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
@@ -12,13 +16,13 @@ type ChangePasswordFormValues struct {
 	ConfirmPassword string `json:"confirm_password" form:"confirm_password"`
 }
 
-func (cpfv ChangePasswordFormValues) Validate(user *model.User) map[string]string {
+func (cpfv ChangePasswordFormValues) Validate(ctx context.Context, user *model.User) map[string]string {
 	errors := make(map[string]string)
 
 	if cpfv.CurrentPassword == "" {
-		errors["current_password"] = "Current password is required"
+		errors["current_password"] = i18n.T(ctx).Profile.CurrentRequired
 	} else if !user.CheckPassword(cpfv.CurrentPassword) {
-		errors["current_password"] = "Current password is incorrect"
+		errors["current_password"] = i18n.T(ctx).Profile.CurrentIncorrect
 	}
 
 	if msg := model.ValidatePassword(cpfv.NewPassword); msg != "" {
@@ -26,12 +30,32 @@ func (cpfv ChangePasswordFormValues) Validate(user *model.User) map[string]strin
 	}
 
 	if cpfv.ConfirmPassword == "" {
-		errors["confirm_password"] = "Please confirm your new password"
+		errors["confirm_password"] = i18n.T(ctx).Profile.ConfirmRequired
 	} else if cpfv.NewPassword != cpfv.ConfirmPassword {
-		errors["confirm_password"] = "Passwords do not match"
+		errors["confirm_password"] = i18n.T(ctx).Profile.Mismatch
 	}
 
 	return errors
+}
+
+// palettes and modes are the theme choices, named in ctx's language.
+func palettes(ctx context.Context) []c.Option {
+	names := map[string]string{"default": i18n.T(ctx).Profile.Palettes.Default, "gruvbox": i18n.T(ctx).Profile.Palettes.Gruvbox}
+	return options(model.Palettes, names)
+}
+
+func modes(ctx context.Context) []c.Option {
+	names := map[string]string{"auto": i18n.T(ctx).Profile.Modes.Auto, "light": i18n.T(ctx).Profile.Modes.Light, "dark": i18n.T(ctx).Profile.Modes.Dark}
+	return options(model.Modes, names)
+}
+
+// options labels values by names, falling back to the value itself.
+func options(values []string, names map[string]string) []c.Option {
+	out := make([]c.Option, len(values))
+	for i, v := range values {
+		out[i] = c.Option{Value: v, Label: cmp.Or(names[v], v)}
+	}
+	return out
 }
 
 type Data struct {
@@ -42,25 +66,25 @@ type Data struct {
 }
 
 templ Show(data Data) {
-	@layout.Base("Profile") {
+	@layout.Base(i18n.T(ctx).Profile.Title) {
 		<div class="mx-auto w-full max-w-lg space-y-6 p-4">
 			<div class={ c.Card + " flex flex-wrap items-center justify-between gap-4" }>
 				<div>
 					<h3 class="font-medium">{ data.User.Username }</h3>
-					<p class="text-foreground3 text-sm">Joined { data.User.CreatedAt.Format("Jan 2006") }</p>
+					<p class="text-foreground3 text-sm">{ i18n.T(ctx).Profile.Joined(data.User.CreatedAt.Format("Jan 2006")) }</p>
 				</div>
 				<div class="flex gap-2">
 					if data.User.IsAdmin() {
-						<a href="/admin" class={ c.Outline("blue") + " flex min-h-11 items-center" }>Admin</a>
+						<a href="/admin" class={ c.Outline("blue") + " flex min-h-11 items-center" }>{ i18n.T(ctx).Profile.Admin }</a>
 					}
-					<button type="button" hx-post="/logout" class={ c.Outline("red") + " min-h-11" }>Sign out</button>
+					<button type="button" hx-post="/logout" class={ c.Outline("red") + " min-h-11" }>{ i18n.T(ctx).Profile.SignOut }</button>
 				</div>
 			</div>
 			<form class={ c.Card + " space-y-4" } hx-post="/user/theme" hx-trigger="change">
-				<h3 class="font-medium">Appearance</h3>
+				<h3 class="font-medium">{ i18n.T(ctx).Profile.Appearance }</h3>
 				<div class="grid gap-4 sm:grid-cols-2">
-					@c.Dropdown("palette", "Palette", model.Palettes, data.User.Palette)
-					@c.Dropdown("mode", "Mode", model.Modes, data.User.Mode)
+					@c.Dropdown("palette", i18n.T(ctx).Profile.Palette, palettes(ctx), data.User.Palette)
+					@c.Dropdown("mode", i18n.T(ctx).Profile.Mode, modes(ctx), data.User.Mode)
 				</div>
 			</form>
 			if !data.SSO && data.User.Password != "" {
@@ -76,16 +100,16 @@ templ Show(data Data) {
 templ ChangePasswordForm(data Data) {
 	{{ keep := len(data.Errors) > 0 }}
 	<form class={ c.Card + " space-y-4 [&_input]:h-11" } hx-post="/user/change_password" hx-swap="outerHTML">
-		<h3 class="font-medium">Change password</h3>
-		@c.InputAttrs("current_password", "Current password", "", "password", data.Errors, "", templ.Attributes{
+		<h3 class="font-medium">{ i18n.T(ctx).Profile.ChangePassword }</h3>
+		@c.InputAttrs("current_password", i18n.T(ctx).Profile.CurrentPassword, "", "password", data.Errors, "", templ.Attributes{
 			"hx-preserve": keep, "autocomplete": "current-password", "required": true,
 		})
-		@c.InputAttrs("new_password", "New password", "", "password", data.Errors, "", templ.Attributes{
+		@c.InputAttrs("new_password", i18n.T(ctx).Profile.NewPassword, "", "password", data.Errors, "", templ.Attributes{
 			"hx-preserve": keep, "autocomplete": "new-password", "required": true,
 		})
-		@c.InputAttrs("confirm_password", "Confirm new password", "", "password", data.Errors, "", templ.Attributes{
+		@c.InputAttrs("confirm_password", i18n.T(ctx).Profile.ConfirmPassword, "", "password", data.Errors, "", templ.Attributes{
 			"hx-preserve": keep, "autocomplete": "new-password", "required": true,
 		})
-		<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full" }>Update Password</button>
+		<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full" }>{ i18n.T(ctx).Profile.UpdatePassword }</button>
 	</form>
 }

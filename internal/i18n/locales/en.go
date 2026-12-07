@@ -169,4 +169,63 @@ var en = Messages{
 		Confirm:         "Confirm password",
 		SignIn:          "Sign in",
 	},
+
+	Profile: Profile{
+		Title:      "Profile",
+		Joined:     func(date string) string { return "Joined " + date },
+		Admin:      "Admin",
+		SignOut:    "Sign out",
+		Appearance: "Appearance",
+		Palette:    "Palette",
+		Palettes:   Palettes{Default: "Default", Gruvbox: "Gruvbox"},
+		Mode:       "Mode",
+		Modes:      Modes{Auto: "Auto", Light: "Light", Dark: "Dark"},
+
+		ChangePassword:  "Change password",
+		CurrentPassword: "Current password",
+		NewPassword:     "New password",
+		ConfirmPassword: "Confirm new password",
+		UpdatePassword:  "Update Password",
+
+		CurrentRequired:  "Current password is required",
+		CurrentIncorrect: "Current password is incorrect",
+		ConfirmRequired:  "Please confirm your new password",
+		Mismatch:         "Passwords do not match",
+	},
+
+	Import: Import{
+		Title: "Reading history",
+		Intro: "Add books, reading dates, ratings and reviews from a CSV file. Books are looked up by ISBN. " +
+			"An export can be imported again.",
+		Format: "CSV format",
+		FormatColumns: "A header row names the columns, in any order; others are ignored. " +
+			"<code>isbn</code> is looked up like autofill does, and any add-book field you fill in " +
+			"(<code>title</code>, <code>authors</code>, <code>tags</code>, <code>publisher</code>, " +
+			"<code>page_count</code>, …) takes priority. Without an ISBN, " +
+			"<code>title</code> and <code>authors</code> are needed.",
+		FormatDates: "Dates are <code>YYYY-MM-DD</code>: <code>start_date</code> alone means reading, " +
+			"<code>finish_date</code> or <code>drop_date</code> means finished or dropped. " +
+			"<code>to_read</code> (<code>true</code>/<code>false</code>, <code>yes</code>/<code>no</code>, " +
+			"<code>1</code>/<code>0</code>) puts the book on your to-read shelf.",
+		FormatRatings: "<code>rating</code> is a whole number from 1 to 10, and <code>review</code> is text. " +
+			"A rating or review you already have for the book is kept.",
+		Choose:    "Choose CSV",
+		NoFile:    "No file chosen",
+		Import:    "Import",
+		Export:    "Export",
+		Importing: func(n int) string { return "Importing " + strconv.Itoa(n) + " books" },
+		Line:      func(n int) string { return "line " + strconv.Itoa(n) },
+		Imported:  func(n int) string { return strconv.Itoa(n) + " imported" },
+		Warned:    func(n int) string { return strconv.Itoa(n) + " with warnings" },
+		Failed:    func(n int) string { return strconv.Itoa(n) + " failed" },
+		Again:     "Import another file",
+		Outcomes: Outcomes{
+			Added:      "added",
+			Existing:   "already in library",
+			NotFound:   "not found",
+			Incomplete: "incomplete metadata",
+			Invalid:    "invalid",
+			Failed:     "error",
+		},
+	},
 }

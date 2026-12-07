@@ -272,7 +272,7 @@ func (h *Handler) PostUserChangePassword(c *echo.Context) error {
 	if err := bind(c, &v); err != nil {
 		return err
 	}
-	if errs := v.Validate(user); len(errs) > 0 {
+	if errs := v.Validate(c.Request().Context(), user); len(errs) > 0 {
 		// don't echo passwords back into the form
 		return Render(c, profile.ChangePasswordForm(profile.Data{User: user, Errors: errs}))
 	}

@@ -18,6 +18,8 @@ type Messages struct {
 	AddBook    AddBook
 	Autofill   Autofill
 	Auth       Auth
+	Profile    Profile
+	Import     Import
 }
 
 type Layout struct {
@@ -190,4 +192,73 @@ type Auth struct {
 	Password        string
 	Confirm         string
 	SignIn          string
+}
+
+// Profile is the profile page: account, appearance and password.
+type Profile struct {
+	Title      string
+	Joined     func(date string) string
+	Admin      string
+	SignOut    string
+	Appearance string
+	Palette    string
+	Palettes   Palettes
+	Mode       string
+	Modes      Modes
+
+	ChangePassword  string
+	CurrentPassword string
+	NewPassword     string
+	ConfirmPassword string
+	UpdatePassword  string
+
+	CurrentRequired  string
+	CurrentIncorrect string
+	ConfirmRequired  string
+	Mismatch         string
+}
+
+// Palettes names the color palettes (model.Palettes).
+type Palettes struct {
+	Default string
+	Gruvbox string
+}
+
+// Modes names the light/dark modes (model.Modes).
+type Modes struct {
+	Auto  string
+	Light string
+	Dark  string
+}
+
+// Import is the profile's CSV import/export card and the import progress.
+type Import struct {
+	Title  string
+	Intro  string
+	Format string
+	// The CSV columns, in three paragraphs of HTML (<code> marks names).
+	FormatColumns string
+	FormatDates   string
+	FormatRatings string
+	Choose        string
+	NoFile        string
+	Import        string
+	Export        string
+	Importing     func(n int) string
+	Line          func(n int) string
+	Imported      func(n int) string
+	Warned        func(n int) string
+	Failed        func(n int) string
+	Again         string
+	Outcomes      Outcomes
+}
+
+// Outcomes names what importing a row did (profile.ImportOutcome).
+type Outcomes struct {
+	Added      string
+	Existing   string
+	NotFound   string
+	Incomplete string
+	Invalid    string
+	Failed     string
 }

@@ -1,7 +1,10 @@
 package profile
 
 import (
+	"context"
 	"strconv"
+
+	"xiazki/internal/i18n"
 
 	c "xiazki/web/template/components"
 )
@@ -49,13 +52,23 @@ func (r ImportResult) Level() ImportLevel {
 	}
 }
 
-var outcomeLabel = map[ImportOutcome]string{
-	ImportAdded:      "added",
-	ImportExisting:   "already in library",
-	ImportNotFound:   "not found",
-	ImportIncomplete: "incomplete metadata",
-	ImportInvalid:    "invalid",
-	ImportFailed:     "error",
+// outcomeLabel is what importing a row did, in ctx's language.
+func outcomeLabel(ctx context.Context, o ImportOutcome) string {
+	switch o {
+	case ImportAdded:
+		return i18n.T(ctx).Import.Outcomes.Added
+	case ImportExisting:
+		return i18n.T(ctx).Import.Outcomes.Existing
+	case ImportNotFound:
+		return i18n.T(ctx).Import.Outcomes.NotFound
+	case ImportIncomplete:
+		return i18n.T(ctx).Import.Outcomes.Incomplete
+	case ImportInvalid:
+		return i18n.T(ctx).Import.Outcomes.Invalid
+	case ImportFailed:
+		return i18n.T(ctx).Import.Outcomes.Failed
+	}
+	return string(o)
 }
 
 // Full class names, so Tailwind finds them.
@@ -82,31 +95,20 @@ const importExample = `isbn,title,authors,start_date,finish_date,drop_date,to_re
 templ ImportCard(errors []string) {
 	<div id="import" class={ c.Card + " space-y-4" }>
 		<div class="space-y-1">
-			<h3 class="font-medium">Reading history</h3>
-			<p class="text-foreground3 text-sm">
-				Add books, reading dates, ratings and reviews from a CSV file. Books are looked up by ISBN.
-				An export can be imported again.
-			</p>
+			<h3 class="font-medium">{ i18n.T(ctx).Import.Title }</h3>
+			<p class="text-foreground3 text-sm">{ i18n.T(ctx).Import.Intro }</p>
 		</div>
 		<details class="text-foreground2 group text-sm">
-			<summary class="text-blue cursor-pointer select-none hover:underline">CSV format</summary>
+			<summary class="text-blue cursor-pointer select-none hover:underline">{ i18n.T(ctx).Import.Format }</summary>
 			<div class="mt-2 space-y-2">
 				<p>
-					A header row names the columns, in any order; others are ignored.
-					<code>isbn</code> is looked up like autofill does, and any add-book field you fill in
-					(<code>title</code>, <code>authors</code>, <code>tags</code>, <code>publisher</code>,
-					<code>page_count</code>, …) takes priority. Without an ISBN,
-					<code>title</code> and <code>authors</code> are needed.
+					@templ.Raw(i18n.T(ctx).Import.FormatColumns)
 				</p>
 				<p>
-					Dates are <code>YYYY-MM-DD</code>: <code>start_date</code> alone means reading,
-					<code>finish_date</code> or <code>drop_date</code> means finished or dropped.
-					<code>to_read</code> (<code>true</code>/<code>false</code>, <code>yes</code>/<code>no</code>,
-					<code>1</code>/<code>0</code>) puts the book on your to-read shelf.
+					@templ.Raw(i18n.T(ctx).Import.FormatDates)
 				</p>
 				<p>
-					<code>rating</code> is a whole number from 1 to 10, and <code>review</code> is text.
-					A rating or review you already have for the book is kept.
+					@templ.Raw(i18n.T(ctx).Import.FormatRatings)
 				</p>
 				<pre class="bg-background overflow-x-auto rounded-md p-2 text-xs">{ importExample }</pre>
 			</div>
@@ -115,10 +117,10 @@ templ ImportCard(errors []string) {
 			<div class="flex min-w-0 items-center gap-3">
 				<label class={ c.Outline("gray") + " relative flex min-h-11 shrink-0 cursor-pointer items-center gap-2 has-[input:focus-visible]:ring-2" }>
 					@c.IconUpload()
-					Choose CSV
+					{ i18n.T(ctx).Import.Choose }
 					<input type="file" name="file" accept=".csv,text/csv" required class="sr-only" data-file-name="import-file-name"/>
 				</label>
-				<span id="import-file-name" class="text-foreground3 min-w-0 truncate text-sm" data-file-prefix="" data-file-empty="No file chosen">No file chosen</span>
+				<span id="import-file-name" class="text-foreground3 min-w-0 truncate text-sm" data-file-prefix="" data-file-empty={ i18n.T(ctx).Import.NoFile }>{ i18n.T(ctx).Import.NoFile }</span>
 			</div>
 			if len(errors) > 0 {
 				<ul class="text-red max-h-48 list-inside list-disc overflow-y-auto text-sm">
@@ -127,9 +129,9 @@ templ ImportCard(errors []string) {
 					}
 				</ul>
 			}
-			<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full" }>Import</button>
+			<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full" }>{ i18n.T(ctx).Import.Import }</button>
 		</form>
-		<a href="/profile/export" download hx-boost="false" class={ c.Btn("blue") + " flex min-h-11 w-full items-center justify-center" }>Export</a>
+		<a href="/profile/export" download hx-boost="false" class={ c.Btn("blue") + " flex min-h-11 w-full items-center justify-center" }>{ i18n.T(ctx).Import.Export }</a>
 	</div>
 }
 
@@ -139,7 +141,7 @@ templ ImportResults(token string, rows int) {
 	<div id="import" class={ c.Card + " space-y-4" } hx-ext="sse" sse-connect={ "/profile/import/" + token + "/sse" } sse-close="close">
 		<div class="space-y-2">
 			<div class="flex items-baseline justify-between gap-4">
-				<h3 class="font-medium">Importing { strconv.Itoa(rows) } books</h3>
+				<h3 class="font-medium">{ i18n.T(ctx).Import.Importing(rows) }</h3>
 				@importProgress(0, rows, false)
 			</div>
 			<div class="bg-background2 h-1.5 overflow-hidden rounded-full">
@@ -190,10 +192,10 @@ templ ImportRow(r ImportResult, done, total int) {
 						{ r.ISBN }
 					}
 				</span>
-				<span class={ "shrink-0 text-xs " + levelText[level] }>{ outcomeLabel[r.Outcome] }</span>
+				<span class={ "shrink-0 text-xs " + levelText[level] }>{ outcomeLabel(ctx, r.Outcome) }</span>
 			</div>
 			<div class="text-foreground3 text-xs">
-				line { strconv.Itoa(r.Line) }
+				{ i18n.T(ctx).Import.Line(r.Line) }
 				if r.Title != "" && r.ISBN != "" {
 					· { r.ISBN }
 				}
@@ -211,18 +213,18 @@ templ ImportRow(r ImportResult, done, total int) {
 templ ImportDone(counts map[ImportLevel]int) {
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<p class="flex flex-wrap gap-x-3 text-sm">
-			@importCount(counts[ImportOK], "imported", ImportOK)
-			@importCount(counts[ImportWarn], "with warnings", ImportWarn)
-			@importCount(counts[ImportError], "failed", ImportError)
+			@importCount(counts[ImportOK], i18n.T(ctx).Import.Imported, ImportOK)
+			@importCount(counts[ImportWarn], i18n.T(ctx).Import.Warned, ImportWarn)
+			@importCount(counts[ImportError], i18n.T(ctx).Import.Failed, ImportError)
 		</p>
 		<button type="button" class={ c.Outline("blue") } hx-get="/profile/import" hx-target="#import" hx-swap="outerHTML">
-			Import another file
+			{ i18n.T(ctx).Import.Again }
 		</button>
 	</div>
 }
 
-templ importCount(n int, label string, level ImportLevel) {
+templ importCount(n int, label func(int) string, level ImportLevel) {
 	if n > 0 {
-		<span class={ levelText[level] }>{ strconv.Itoa(n) } { label }</span>
+		<span class={ levelText[level] }>{ label(n) }</span>
 	}
 }
