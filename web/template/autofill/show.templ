@@ -2,11 +2,13 @@ package autofill
 
 import (
 	"cmp"
+	"context"
 	"net/url"
 	"reflect"
 	"strconv"
 	"strings"
 
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	"xiazki/web/template/add_book"
 	c "xiazki/web/template/components"
@@ -54,14 +56,14 @@ func fields(b *model.Book) map[string]string {
 }
 
 templ AutofillModal(data Data) {
-	@c.ModalCard("Autofill Book Information") {
+	@c.ModalCard(i18n.T(ctx).Autofill.Title) {
 		<form class="space-y-4 [&_input]:h-11" hx-get="/add_book/autofill" hx-target="#modal">
 			<div>
-				<label for="form-field-isbn" class="block text-sm font-medium">ISBN</label>
+				<label for="form-field-isbn" class="block text-sm font-medium">{ i18n.T(ctx).Autofill.ISBN }</label>
 				<div class="mt-1 flex gap-2">
-					<input id="form-field-isbn" name="isbn" type="text" value={ data.Values.ISBN } placeholder="ISBN-10 or ISBN-13" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" class={ c.Field + " min-w-0 flex-1" }/>
+					<input id="form-field-isbn" name="isbn" type="text" value={ data.Values.ISBN } placeholder={ i18n.T(ctx).Autofill.ISBNHint } inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" class={ c.Field + " min-w-0 flex-1" }/>
 					// Shown by app.js when the browser has a camera API (secure context).
-					<button type="button" class={ c.Outline("gray") + " hidden min-h-11 shrink-0 px-3" } data-scan-isbn aria-label="Scan ISBN barcode" title="Scan ISBN barcode">
+					<button type="button" class={ c.Outline("gray") + " hidden min-h-11 shrink-0 px-3" } data-scan-isbn aria-label={ i18n.T(ctx).Autofill.Scan } title={ i18n.T(ctx).Autofill.Scan }>
 						@scanIcon()
 					</button>
 				</div>
@@ -69,20 +71,20 @@ templ AutofillModal(data Data) {
 					<p class="text-red mt-1 text-sm">{ data.Errors["isbn"] }</p>
 				}
 			</div>
-			<p class="text-foreground2 text-sm">or, without an ISBN, search by</p>
-			@c.Input("title", "Title", "", "text", data.Errors, data.Values.Title)
-			@c.Input("author", "Author", "", "text", data.Errors, data.Values.Author)
+			<p class="text-foreground2 text-sm">{ i18n.T(ctx).Autofill.SearchBy }</p>
+			@c.Input("title", i18n.T(ctx).Autofill.BookTitle, "", "text", data.Errors, data.Values.Title)
+			@c.Input("author", i18n.T(ctx).Autofill.Author, "", "text", data.Errors, data.Values.Author)
 			<div class="hidden space-y-2" data-scanner>
 				// Fixed 4:3 box so the modal doesn't jump; app.js puts the camera's
 				// <video> under the placeholder and hides it on the first frame.
 				<div class="relative aspect-4/3 overflow-hidden rounded-md" data-scan-view>
-					<div class="bg-background2 text-foreground2 absolute inset-0 z-10 flex items-center justify-center text-sm" data-scan-loading>Starting camera…</div>
+					<div class="bg-background2 text-foreground2 absolute inset-0 z-10 flex items-center justify-center text-sm" data-scan-loading>{ i18n.T(ctx).Autofill.Starting }</div>
 				</div>
-				<button type="button" class={ c.Btn("gray") + " min-h-11 w-full" } data-scan-cancel>Stop scanning</button>
+				<button type="button" class={ c.Btn("gray") + " min-h-11 w-full" } data-scan-cancel>{ i18n.T(ctx).Autofill.StopScan }</button>
 			</div>
 			<div class="flex justify-end gap-2">
-				<button type="button" class={ c.Btn("gray") + " min-h-11" } data-close-modal>Cancel</button>
-				<button type="submit" class={ c.Btn("blue") + " min-h-11" }>Autofill</button>
+				<button type="button" class={ c.Btn("gray") + " min-h-11" } data-close-modal>{ i18n.T(ctx).Autofill.Cancel }</button>
+				<button type="submit" class={ c.Btn("blue") + " min-h-11" }>{ i18n.T(ctx).Autofill.Submit }</button>
 			</div>
 		</form>
 	}
@@ -102,11 +104,11 @@ templ MatchListModal(data Data) {
 	@c.Modal() {
 		<div class="bg-popover text-popover-foreground flex max-h-[calc(100dvh-2rem)] w-[calc(100vw-1rem)] max-w-4xl flex-col rounded-lg shadow-xl sm:w-[calc(100vw-4rem)]" hx-ext="sse" sse-connect={ "/add_book/autofill/sse?" + data.Values.Query() } sse-close="close">
 			<div class="flex items-center gap-3 border-b p-4 sm:px-6">
-				<h2 class="min-w-0 flex-1 text-lg font-bold sm:text-2xl">Select a book</h2>
+				<h2 class="min-w-0 flex-1 text-lg font-bold sm:text-2xl">{ i18n.T(ctx).Autofill.SelectBook }</h2>
 				<div sse-swap="close" hx-swap="outerHTML">
 					@c.Spinner()
 				</div>
-				<button type="button" class="hover:bg-background2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md" data-close-modal aria-label="Close" title="Close">
+				<button type="button" class="hover:bg-background2 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md" data-close-modal aria-label={ i18n.T(ctx).Autofill.Close } title={ i18n.T(ctx).Autofill.Close }>
 					@c.IconClose()
 				</button>
 			</div>
@@ -142,7 +144,7 @@ templ MatchItem(m *model.Book, sources []string, id string, oob bool) {
 		<div class="flex min-w-0 flex-1 gap-3 sm:gap-5">
 			<div class="flex aspect-[2/3] w-16 shrink-0 items-center justify-center sm:w-24">
 				if m.CoverURL != "" {
-					<img src={ m.CoverURL } alt={ "Cover of " + m.Title } class="max-h-full max-w-full rounded-sm shadow-sm"/>
+					<img src={ m.CoverURL } alt={ i18n.T(ctx).Autofill.CoverOf(m.Title) } class="max-h-full max-w-full rounded-sm shadow-sm"/>
 				} else {
 					<div class="bg-background2 h-full w-full rounded-sm"></div>
 				}
@@ -155,9 +157,9 @@ templ MatchItem(m *model.Book, sources []string, id string, oob bool) {
 				if m.SeriesName != "" {
 					<p class="text-sm">{ series(m) }</p>
 				}
-				<p class="text-foreground3 text-xs sm:hidden">{ summaryLine(m) }</p>
+				<p class="text-foreground3 text-xs sm:hidden">{ summaryLine(ctx, m) }</p>
 				if isbn := cmp.Or(m.ISBN13, m.ISBN10); isbn != "" {
-					<p class="text-foreground3 text-xs sm:hidden">ISBN { isbn }</p>
+					<p class="text-foreground3 text-xs sm:hidden">{ i18n.T(ctx).Autofill.ISBNOf(isbn) }</p>
 				}
 				<p class="text-foreground3 flex flex-wrap gap-x-2 text-xs sm:hidden">
 					for i, src := range sources {
@@ -171,19 +173,19 @@ templ MatchItem(m *model.Book, sources []string, id string, oob bool) {
 				</p>
 				<div class="hidden space-y-2 sm:block">
 					<div class="text-sm">
-						@kv("Narrator(s)", model.Names(m.Narrators))
-						@kv("Translator(s)", model.Names(m.Translators))
+						@kv(i18n.T(ctx).Autofill.Narrators, model.Names(m.Narrators))
+						@kv(i18n.T(ctx).Autofill.Translators, model.Names(m.Translators))
 					</div>
 					<div class="grid grid-cols-2 gap-x-6 gap-y-1">
-						@kv("Publisher", m.Publisher)
-						@kv("Published", m.PublishDateDisplay())
-						@kv("Language", m.Language)
+						@kv(i18n.T(ctx).Autofill.Publisher, m.Publisher)
+						@kv(i18n.T(ctx).Autofill.Published, m.PublishDateDisplay())
+						@kv(i18n.T(ctx).Autofill.Language, m.Language)
 						if m.PageCount > 0 {
-							@kv("Pages", strconv.FormatInt(m.PageCount, 10))
+							@kv(i18n.T(ctx).Autofill.Pages, strconv.FormatInt(m.PageCount, 10))
 						}
-						@kv("ISBN-13", m.ISBN13)
-						@kv("ISBN-10", m.ISBN10)
-						@kv("Source", strings.Join(sources, " · "))
+						@kv(i18n.T(ctx).Autofill.ISBN13, m.ISBN13)
+						@kv(i18n.T(ctx).Autofill.ISBN10, m.ISBN10)
+						@kv(i18n.T(ctx).Autofill.Source, strings.Join(sources, " · "))
 					</div>
 					if m.Summary != "" {
 						<p class="line-clamp-2 text-sm">{ m.Summary }</p>
@@ -196,7 +198,7 @@ templ MatchItem(m *model.Book, sources []string, id string, oob bool) {
 				</div>
 			</div>
 		</div>
-		<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full shrink-0 sm:w-auto" }>Select</button>
+		<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full shrink-0 sm:w-auto" }>{ i18n.T(ctx).Autofill.Select }</button>
 	</form>
 }
 
@@ -209,9 +211,9 @@ func series(m *model.Book) string {
 }
 
 // summaryLine is "Publisher · 2003 · 489 p · en" (empty parts skipped).
-func summaryLine(m *model.Book) string {
+func summaryLine(ctx context.Context, m *model.Book) string {
 	var parts []string
-	for _, p := range []string{m.Publisher, m.PublishDateDisplay(), pages(m.PageCount), m.Language} {
+	for _, p := range []string{m.Publisher, m.PublishDateDisplay(), pages(ctx, m.PageCount), m.Language} {
 		if p != "" {
 			parts = append(parts, p)
 		}
@@ -219,17 +221,17 @@ func summaryLine(m *model.Book) string {
 	return strings.Join(parts, " · ")
 }
 
-func pages(n int64) string {
+func pages(ctx context.Context, n int64) string {
 	if n <= 0 {
 		return ""
 	}
-	return strconv.FormatInt(n, 10) + " p"
+	return i18n.T(ctx).Autofill.PageCount(n)
 }
 
 // Done replaces the loading spinner once all sources have answered.
 templ Done(matches int) {
 	if matches == 0 {
-		<p class="text-foreground2">No matches found</p>
+		<p class="text-foreground2">{ i18n.T(ctx).Autofill.NoMatches }</p>
 	} else {
 		<span></span>
 	}

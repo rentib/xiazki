@@ -16,6 +16,7 @@ type Messages struct {
 	Books      Books
 	Book       Book
 	AddBook    AddBook
+	Autofill   Autofill
 }
 
 type Layout struct {
@@ -139,4 +140,37 @@ type AddBook struct {
 	BadISBN13       string
 	BadCover        string
 	BadCoverURL     string
+}
+
+// Autofill is the autofill search modal and its list of matches.
+type Autofill struct {
+	Title     string
+	ISBN      string
+	ISBNHint  string // placeholder
+	Scan      string // scan button label
+	SearchBy  string
+	BookTitle string
+	Author    string
+	Starting  string // camera loading
+	StopScan  string
+	Cancel    string
+	Submit    string
+
+	SelectBook string
+	Close      string
+	Select     string
+	NoMatches  string
+
+	CoverOf     func(title string) string // cover alt text
+	ISBNOf      func(isbn string) string
+	PageCount   func(n int64) string // short, in the compact summary line
+	Narrators   string
+	Translators string
+	Publisher   string
+	Published   string
+	Language    string
+	Pages       string
+	ISBN13      string
+	ISBN10      string
+	Source      string
 }
