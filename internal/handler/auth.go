@@ -271,7 +271,7 @@ func (h *Handler) PostUserChangePassword(c *echo.Context) error {
 	if err := h.db.DeleteUserSessions(ctx, user.ID, sessionToken(c)); err != nil {
 		return err
 	}
-	Toast(c, "Password changed")
+	Toast(c, profile.PasswordChanged(ctx))
 	return Render(c, profile.ChangePasswordForm(profile.Data{User: user}))
 }
 

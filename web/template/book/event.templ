@@ -28,6 +28,9 @@ func (e EventFormValues) ToEvent(ctx context.Context) (*model.Event, error) {
 	return &model.Event{Type: t, Date: date}, nil
 }
 
+// EventConflict: the event's date clashes with the user's other events.
+func EventConflict(ctx context.Context) string { return i18n.T(ctx).Book.EventConflict }
+
 var eventTypes = []model.EventType{model.EventFinished, model.EventReading, model.EventDropped}
 
 var checkedColor = map[model.EventType]string{

@@ -31,7 +31,7 @@ func (h *Handler) PostAdminUser(c *echo.Context) error {
 	}
 	data := admin.Data{Values: map[string]string{"username": form.Username}, Errors: errs}
 	if u != nil {
-		Toast(c, "Created "+u.Username)
+		Toast(c, admin.Created(c.Request().Context(), u.Username))
 		data = admin.Data{}
 	}
 	return h.renderUsers(c, false, data)
@@ -43,7 +43,7 @@ func (h *Handler) PostAdminUserDisabled(c *echo.Context) error {
 		return echo.ErrBadRequest
 	}
 	if id == currentUser(c).ID {
-		return echo.NewHTTPError(http.StatusBadRequest, "You can't disable yourself")
+		return echo.NewHTTPError(http.StatusBadRequest, admin.DisableSelf(c.Request().Context()))
 	}
 	disabled, err := strconv.ParseBool(c.FormValue("disabled"))
 	if err != nil {

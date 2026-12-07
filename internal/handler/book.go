@@ -240,7 +240,7 @@ func (h *Handler) PostBookAddEvent(c *echo.Context, id int64) error {
 	}
 	e.UserID, e.BookID = currentUser(c).ID, id
 	if err := h.db.InsertEvent(c.Request().Context(), e); errors.Is(err, database.ErrEventConflict) {
-		return echo.NewHTTPError(http.StatusUnprocessableEntity, "That date conflicts with your other events for this book")
+		return echo.NewHTTPError(http.StatusUnprocessableEntity, book.EventConflict(c.Request().Context()))
 	} else if err != nil {
 		return err
 	}

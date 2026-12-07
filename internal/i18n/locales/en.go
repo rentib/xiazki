@@ -92,6 +92,7 @@ var en = Messages{
 		Date:             "Date",
 		UnknownEventType: "Unknown event type",
 		InvalidDate:      "Invalid date",
+		EventConflict:    "That date conflicts with your other events for this book",
 	},
 
 	AddBook: AddBook{
@@ -215,6 +216,7 @@ var en = Messages{
 		CurrentIncorrect: "Current password is incorrect",
 		ConfirmRequired:  "Please confirm your new password",
 		Mismatch:         "Passwords do not match",
+		PasswordChanged:  "Password changed",
 	},
 
 	Import: Import{
@@ -264,6 +266,8 @@ var en = Messages{
 		Enable:         "Enable",
 		Disable:        "Disable",
 		ConfirmDisable: func(username string) string { return "Disable " + username + "? They will be logged out." },
+		Created:        func(username string) string { return "Created " + username },
+		DisableSelf:    "You can't disable yourself",
 		CreateUser:     "Create user",
 		Password:       "Password",
 		Create:         "Create",

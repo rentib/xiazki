@@ -106,6 +106,7 @@ type Book struct {
 	Date             string // add-event modal
 	UnknownEventType string
 	InvalidDate      string
+	EventConflict    string
 }
 
 // AddBook is the add/edit book form.
@@ -233,6 +234,7 @@ type Profile struct {
 	CurrentIncorrect string
 	ConfirmRequired  string
 	Mismatch         string
+	PasswordChanged  string // toast
 }
 
 // Palettes names the color palettes (model.Palettes).
@@ -292,6 +294,8 @@ type Admin struct {
 	Enable         string
 	Disable        string
 	ConfirmDisable func(username string) string
+	Created        func(username string) string // toast
+	DisableSelf    string
 	CreateUser     string
 	Password       string
 	Create         string

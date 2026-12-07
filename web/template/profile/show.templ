@@ -59,6 +59,8 @@ func options(values []string, names map[string]string) []c.Option {
 	return out
 }
 
+func PasswordChanged(ctx context.Context) string { return i18n.T(ctx).Profile.PasswordChanged }
+
 type Data struct {
 	User   *model.User
 	Values ChangePasswordFormValues
