@@ -2,6 +2,8 @@
 // one value of it per language.
 package locales
 
+import "time"
+
 // All lists every supported language. English is first: it is the default
 // and must fill every field; the others fall back to it for what they omit.
 var All = []*Messages{&en}
@@ -10,6 +12,9 @@ var All = []*Messages{&en}
 // through these fields, via i18n.T.
 type Messages struct {
 	Lang string // BCP 47 tag, e.g. "en"
+
+	Date  func(t time.Time) string // a day, e.g. "January 2, 2006"
+	Month func(t time.Time) string // a month, e.g. "January 2006"
 
 	Layout     Layout
 	Components Components

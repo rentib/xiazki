@@ -3,6 +3,7 @@ package components
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"xiazki/internal/i18n"
 	"xiazki/internal/model"
@@ -79,4 +80,16 @@ func bookmarkFill(on bool) string {
 		return "currentColor"
 	}
 	return "none"
+}
+
+// PublishDate renders a book's partial publish date (YYYY, YYYY-MM or
+// YYYY-MM-DD) in ctx's language; anything else is shown as stored.
+func PublishDate(ctx context.Context, b *model.Book) string {
+	if t, err := time.Parse("2006-01-02", b.PublishDate); err == nil {
+		return i18n.T(ctx).Date(t)
+	}
+	if t, err := time.Parse("2006-01", b.PublishDate); err == nil {
+		return i18n.T(ctx).Month(t)
+	}
+	return b.PublishDate
 }

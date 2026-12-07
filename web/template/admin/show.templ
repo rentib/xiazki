@@ -56,7 +56,7 @@ templ Users(data Data) {
 						<tr class="border-b last:border-0">
 							<td class={ "break-all px-3 py-2 sm:px-4", templ.KV("text-foreground3 line-through", u.Disabled) }>{ u.Username }</td>
 							<td class="px-3 py-2 sm:px-4">{ role(ctx, u.Role) }</td>
-							<td class="hidden whitespace-nowrap px-3 py-2 sm:table-cell sm:px-4">{ u.CreatedAt.Format("Jan 2, 2006") }</td>
+							<td class="hidden whitespace-nowrap px-3 py-2 sm:table-cell sm:px-4">{ i18n.T(ctx).Date(u.CreatedAt) }</td>
 							<td class="px-3 py-2 text-right sm:px-4">
 								if u.ID != data.Me.ID {
 									<button

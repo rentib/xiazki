@@ -930,7 +930,7 @@ func MatchItem(m *model.Book, sources []string, id string, oob bool) templ.Compo
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = kv(i18n.T(ctx).Autofill.Published, m.PublishDateDisplay()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = kv(i18n.T(ctx).Autofill.Published, c.PublishDate(ctx, m)).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -1061,7 +1061,7 @@ func series(m *model.Book) string {
 // summaryLine is "Publisher · 2003 · 489 p · en" (empty parts skipped).
 func summaryLine(ctx context.Context, m *model.Book) string {
 	var parts []string
-	for _, p := range []string{m.Publisher, m.PublishDateDisplay(), pages(ctx, m.PageCount), m.Language} {
+	for _, p := range []string{m.Publisher, c.PublishDate(ctx, m), pages(ctx, m.PageCount), m.Language} {
 		if p != "" {
 			parts = append(parts, p)
 		}

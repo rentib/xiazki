@@ -169,16 +169,6 @@ func (b *Book) CoverSrc() string {
 	return "/covers/" + b.Cover
 }
 
-// PublishDateDisplay renders a partial date ("2006", "Jan 2006", "Jan 2, 2006").
-func (b *Book) PublishDateDisplay() string {
-	for _, f := range [][2]string{{"2006-01-02", "January 2, 2006"}, {"2006-01", "January 2006"}, {"2006", "2006"}} {
-		if t, err := time.Parse(f[0], b.PublishDate); err == nil {
-			return t.Format(f[1])
-		}
-	}
-	return b.PublishDate
-}
-
 // ---- people & tags ----
 
 type CreditRole string

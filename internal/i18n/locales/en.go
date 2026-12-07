@@ -1,11 +1,17 @@
 package locales
 
-import "strconv"
+import (
+	"strconv"
+	"time"
+)
 
 // en is the default language. It must fill every field: other languages fall
 // back to it for anything they leave out.
 var en = Messages{
 	Lang: "en",
+
+	Date:  func(t time.Time) string { return t.Format("January 2, 2006") },
+	Month: func(t time.Time) string { return t.Format("January 2006") },
 
 	Layout: Layout{
 		Books:       "Books",

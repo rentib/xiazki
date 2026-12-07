@@ -44,7 +44,7 @@ templ Show(data Data) {
 				@meta(i18n.T(ctx).Book.Publisher, b.Publisher)
 				@meta(i18n.T(ctx).Book.ISBN, cmp.Or(b.ISBN13, b.ISBN10))
 				@meta(i18n.T(ctx).Book.Pages, num(b.PageCount))
-				@meta(i18n.T(ctx).Book.Published, b.PublishDateDisplay())
+				@meta(i18n.T(ctx).Book.Published, c.PublishDate(ctx, b))
 				@meta(i18n.T(ctx).Book.Series, series(b))
 				@meta(i18n.T(ctx).Book.Language, b.Language)
 			</dl>
@@ -88,7 +88,7 @@ templ Show(data Data) {
 					<div class="bg-card text-card-foreground mb-4 flex items-center justify-between rounded-lg px-4 py-2">
 						<div>
 							<span class="font-semibold">{ c.EventLabel(ctx, e.Type) }</span>
-							<span class="ml-2">{ e.Date.Format("January 2, 2006") }</span>
+							<span class="ml-2">{ i18n.T(ctx).Date(e.Date) }</span>
 						</div>
 						<button class={ c.Outline("red") + " flex h-11 w-11 items-center justify-center p-0!" } aria-label={ i18n.T(ctx).Book.DeleteEvent } hx-delete={ c.U("/event/", e.ID) } hx-confirm={ i18n.T(ctx).Book.ConfirmDeleteEvent }>
 							@c.IconTrash()

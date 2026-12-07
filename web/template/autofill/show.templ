@@ -178,7 +178,7 @@ templ MatchItem(m *model.Book, sources []string, id string, oob bool) {
 					</div>
 					<div class="grid grid-cols-2 gap-x-6 gap-y-1">
 						@kv(i18n.T(ctx).Autofill.Publisher, m.Publisher)
-						@kv(i18n.T(ctx).Autofill.Published, m.PublishDateDisplay())
+						@kv(i18n.T(ctx).Autofill.Published, c.PublishDate(ctx, m))
 						@kv(i18n.T(ctx).Autofill.Language, m.Language)
 						if m.PageCount > 0 {
 							@kv(i18n.T(ctx).Autofill.Pages, strconv.FormatInt(m.PageCount, 10))
@@ -213,7 +213,7 @@ func series(m *model.Book) string {
 // summaryLine is "Publisher · 2003 · 489 p · en" (empty parts skipped).
 func summaryLine(ctx context.Context, m *model.Book) string {
 	var parts []string
-	for _, p := range []string{m.Publisher, m.PublishDateDisplay(), pages(ctx, m.PageCount), m.Language} {
+	for _, p := range []string{m.Publisher, c.PublishDate(ctx, m), pages(ctx, m.PageCount), m.Language} {
 		if p != "" {
 			parts = append(parts, p)
 		}
