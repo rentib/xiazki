@@ -17,6 +17,7 @@ type Messages struct {
 	Book       Book
 	AddBook    AddBook
 	Autofill   Autofill
+	Auth       Auth
 }
 
 type Layout struct {
@@ -173,4 +174,20 @@ type Autofill struct {
 	ISBN13      string
 	ISBN10      string
 	Source      string
+}
+
+// Auth is the login and register pages.
+type Auth struct {
+	Login           string // page title
+	Register        string // page title and button
+	LoginHeading    string
+	RegisterHeading string
+	ToRegister      string // link from login to register
+	ToLogin         string
+	FirstUser       string
+	SSO             string
+	Username        string
+	Password        string
+	Confirm         string
+	SignIn          string
 }

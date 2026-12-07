@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"xiazki/internal/i18n"
 	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
@@ -28,9 +29,9 @@ type Data struct {
 
 templ Show(data Data) {
 	{{
-		title := map[Operation]string{Login: "Login", Register: "Register"}
-		msg := map[Operation]string{Login: "Sign in to xiazki", Register: "Create your account"}
-		note := map[Operation]string{Login: "Don't have an account? Register", Register: "Already have an account? Sign in"}
+		title := map[Operation]string{Login: i18n.T(ctx).Auth.Login, Register: i18n.T(ctx).Auth.Register}
+		msg := map[Operation]string{Login: i18n.T(ctx).Auth.LoginHeading, Register: i18n.T(ctx).Auth.RegisterHeading}
+		note := map[Operation]string{Login: i18n.T(ctx).Auth.ToRegister, Register: i18n.T(ctx).Auth.ToLogin}
 		href := map[Operation]string{Login: "/register", Register: "/login"}
 	}}
 	@layout.Base(title[data.Op]) {
@@ -38,13 +39,13 @@ templ Show(data Data) {
 			<div class="w-full max-w-md space-y-8">
 				<h2 class="text-center text-3xl font-extrabold">{ msg[data.Op] }</h2>
 				if data.Op == Register && data.FirstUser {
-					<p class="text-foreground1 text-center">This is the first account, so it becomes the admin.</p>
+					<p class="text-foreground1 text-center">{ i18n.T(ctx).Auth.FirstUser }</p>
 				}
 				if data.Error != "" {
 					<p class="text-red text-center">{ data.Error }</p>
 				}
 				if data.OIDC {
-					<a href="/auth/oidc/login" hx-boost="false" class={ c.Btn("blue") + " flex min-h-11 w-full items-center justify-center" }>Sign in with SSO</a>
+					<a href="/auth/oidc/login" hx-boost="false" class={ c.Btn("blue") + " flex min-h-11 w-full items-center justify-center" }>{ i18n.T(ctx).Auth.SSO }</a>
 				} else {
 					@Form(data)
 					if (data.Op == Register && !data.FirstUser) || (data.Op == Login && data.RegistrationOpen) {
@@ -63,7 +64,7 @@ templ Show(data Data) {
 templ Form(data Data) {
 	{{
 		post := map[Operation]string{Login: "/login", Register: "/register"}
-		btn := map[Operation]string{Login: "Sign in", Register: "Register"}
+		btn := map[Operation]string{Login: i18n.T(ctx).Auth.SignIn, Register: i18n.T(ctx).Auth.Register}
 		pw := map[Operation]string{Login: "current-password", Register: "new-password"}
 	}}
 	// On errors the server re-renders this form; hx-preserve keeps the typed
@@ -73,14 +74,14 @@ templ Form(data Data) {
 		hx-post={ post[data.Op] }
 		hx-swap="outerHTML"
 	>
-		@c.InputAttrs("username", "", "Username", "text", data.Errors, data.Values["username"], templ.Attributes{
+		@c.InputAttrs("username", "", i18n.T(ctx).Auth.Username, "text", data.Errors, data.Values["username"], templ.Attributes{
 			"hx-preserve": true, "autocomplete": "username", "autocapitalize": "none", "autocorrect": "off", "spellcheck": "false", "required": true,
 		})
-		@c.InputAttrs("password", "", "Password", "password", data.Errors, "", templ.Attributes{
+		@c.InputAttrs("password", "", i18n.T(ctx).Auth.Password, "password", data.Errors, "", templ.Attributes{
 			"hx-preserve": true, "autocomplete": pw[data.Op], "required": true,
 		})
 		if data.Op == Register {
-			@c.InputAttrs("confirm", "", "Confirm password", "password", data.Errors, "", templ.Attributes{
+			@c.InputAttrs("confirm", "", i18n.T(ctx).Auth.Confirm, "password", data.Errors, "", templ.Attributes{
 				"hx-preserve": true, "autocomplete": "new-password", "required": true,
 			})
 		}

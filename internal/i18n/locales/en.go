@@ -154,4 +154,19 @@ var en = Messages{
 		ISBN10:      "ISBN-10",
 		Source:      "Source",
 	},
+
+	Auth: Auth{
+		Login:           "Login",
+		Register:        "Register",
+		LoginHeading:    "Sign in to xiazki",
+		RegisterHeading: "Create your account",
+		ToRegister:      "Don't have an account? Register",
+		ToLogin:         "Already have an account? Sign in",
+		FirstUser:       "This is the first account, so it becomes the admin.",
+		SSO:             "Sign in with SSO",
+		Username:        "Username",
+		Password:        "Password",
+		Confirm:         "Confirm password",
+		SignIn:          "Sign in",
+	},
 }
