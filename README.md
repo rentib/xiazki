@@ -25,18 +25,13 @@ features, but at least it deals with the aforementioned problems :-).
 - [x] marking books as *to read*
 - [ ] quotes
 - [x] bulk import of reading history from CSV (Profile → Import, see below)
-- [ ] i18n, l10n (translations basically)
-  - plan: English and Polish first, using
-    [ctxi18n](https://github.com/invopop/ctxi18n) with one YAML file per
-    language (`locales/<lang>.yaml`), so adding a language only means adding
-    a file. Templates call `i18n.T(ctx, "key")`; a test checks every locale
-    has every key. Language is a per-user setting (`auto`/`en`/`pl`, `auto`
-    follows the browser's `Accept-Language`). Typed Go accessors generated
-    from `en.yaml` may come later for compile-time key checks.
+- [ ] translations
+  - [x] UI text in `internal/i18n/locales`
+  - [ ] JS strings (`app.js`, `scanner.js`)
+  - [ ] per-user language setting
+  - [ ] localized numbers (`7.5` → `7,5`)
 - [x] searching by tag (`tag:fiction`, `tag:"science fiction"`)
 - [ ] tag suggestions while typing a `tag:` term in the search box
-  - plan: a short, scrollable list of matching tags (with book counts) under
-    the search box, picked with the mouse or Up/Down + Enter
 - [ ] deleting your own review (now it can only be edited)
 - [ ] documentation
 
