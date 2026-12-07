@@ -90,6 +90,7 @@ func main() {
 	e.IPExtractor = echo.ExtractIPFromXFFHeader()
 
 	e.Use(requestLogger())
+	e.Use(handler.Lang)
 	if !prod {
 		// Never let the browser cache anything in dev, so live reloads
 		// always pick up fresh CSS/JS and HTML.

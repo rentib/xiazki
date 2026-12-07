@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"unicode/utf8"
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 )
 
@@ -48,7 +49,7 @@ func csrf(ctx context.Context) string {
 templ Base(Title string) {
 	{{ palette, mode := theme(ctx) }}
 	<!DOCTYPE html>
-	<html lang="en" data-palette={ palette } data-mode={ mode }>
+	<html lang={ i18n.T(ctx).Lang } data-palette={ palette } data-mode={ mode }>
 		<head>
 			<meta charset="UTF-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
@@ -71,8 +72,8 @@ templ Base(Title string) {
 						<div class="flex h-14 items-center justify-between">
 							<a href="/books" class="hover:text-foreground2 flex h-11 items-center text-xl font-bold">xiazki</a>
 							<div class="flex items-center gap-2">
-								<a href="/books" class="flex h-11 items-center px-2 hover:underline">Books</a>
-								<a href="/add_book" class="flex h-11 items-center px-2 hover:underline">Add Book</a>
+								<a href="/books" class="flex h-11 items-center px-2 hover:underline">{ i18n.T(ctx).Layout.Books }</a>
+								<a href="/add_book" class="flex h-11 items-center px-2 hover:underline">{ i18n.T(ctx).Layout.AddBook }</a>
 								@profile(user)
 							</div>
 						</div>
@@ -90,7 +91,7 @@ templ Base(Title string) {
 
 // profile links to the profile page (which holds Admin and Sign out).
 templ profile(user *model.User) {
-	<a href="/profile" aria-label="Profile" class="group flex h-11 w-11 items-center justify-center">
+	<a href="/profile" aria-label={ i18n.T(ctx).Layout.Profile } class="group flex h-11 w-11 items-center justify-center">
 		<span class="bg-background0 text-foreground0 group-hover:bg-background2 flex h-8 w-8 items-center justify-center rounded-full font-semibold">
 			{ initial(user.Username) }
 		</span>

@@ -1,0 +1,42 @@
+package i18n
+
+import (
+	"reflect"
+	"testing"
+
+	"xiazki/internal/i18n/locales"
+)
+
+// English fills every field, so every language has text for everything.
+func TestDefaultComplete(t *testing.T) {
+	var walk func(v reflect.Value, path string)
+	walk = func(v reflect.Value, path string) {
+		switch v.Kind() {
+		case reflect.Struct:
+			for i := range v.NumField() {
+				walk(v.Field(i), path+"."+v.Type().Field(i).Name)
+			}
+		case reflect.String:
+			if v.String() == "" {
+				t.Errorf("en: %s is empty", path)
+			}
+		}
+	}
+	walk(reflect.ValueOf(*languages[0]), "")
+}
+
+func TestFill(t *testing.T) {
+	pl := locales.Messages{Lang: "pl", Layout: locales.Layout{Books: "Książki"}}
+	fill(reflect.ValueOf(&pl).Elem(), reflect.ValueOf(languages[0]).Elem())
+	if pl.Lang != "pl" || pl.Layout.Books != "Książki" || pl.Layout.AddBook != languages[0].Layout.AddBook {
+		t.Errorf("pl = %+v, want Books kept and AddBook from en", pl)
+	}
+}
+
+func TestMatch(t *testing.T) {
+	for _, header := range []string{"", "en-US,en;q=0.9", "xx", "de-DE;q=0.8"} {
+		if got := Match(header); got != languages[0] {
+			t.Errorf("Match(%q) = %s, want en", header, got.Lang)
+		}
+	}
+}

@@ -12,6 +12,7 @@ import (
 
 	"xiazki/internal/covers"
 	"xiazki/internal/database"
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	"xiazki/internal/oidc"
 	"xiazki/internal/services/amazon"
@@ -104,6 +105,16 @@ func Render(c *echo.Context, component templ.Component) error {
 	token, _ := c.Get("csrf").(string)
 	ctx := layout.WithUser(layout.WithCSRF(c.Request().Context(), token), currentUser(c))
 	return component.Render(ctx, c.Response())
+}
+
+// Lang picks the language for the request's text. A user setting will take
+// precedence over the browser's once there is more than one language.
+func Lang(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		r := c.Request()
+		c.SetRequest(r.WithContext(i18n.WithLang(r.Context(), i18n.Match(r.Header.Get("Accept-Language")))))
+		return next(c)
+	}
 }
 
 // Toast shows a success message via the "toast" HX-Trigger event.
