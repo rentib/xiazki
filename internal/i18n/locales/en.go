@@ -1,7 +1,9 @@
 package locales
 
 import (
+	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -18,6 +20,13 @@ var en = Messages{
 		AddBook:     "Add Book",
 		Profile:     "Profile",
 		BackToBooks: "Back to books",
+		Status: func(code int) string {
+			s := http.StatusText(code)
+			if code == http.StatusInternalServerError || s == "" {
+				return "Something went wrong"
+			}
+			return s[:1] + strings.ToLower(s[1:]) // "Not found"
+		},
 	},
 
 	Components: Components{

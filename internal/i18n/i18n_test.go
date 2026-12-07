@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"net/http"
 	"reflect"
 	"testing"
 
@@ -51,6 +52,19 @@ func TestMatch(t *testing.T) {
 	for _, header := range []string{"", "en-US,en;q=0.9", "xx", "de-DE;q=0.8"} {
 		if got := Match(header); got != languages[0] {
 			t.Errorf("Match(%q) = %s, want en", header, got.Lang)
+		}
+	}
+}
+
+func TestStatus(t *testing.T) {
+	for code, want := range map[int]string{
+		http.StatusNotFound:            "Not found",
+		http.StatusTooManyRequests:     "Too many requests",
+		http.StatusInternalServerError: "Something went wrong",
+		999:                            "Something went wrong",
+	} {
+		if got := languages[0].Layout.Status(code); got != want {
+			t.Errorf("Status(%d) = %q, want %q", code, got, want)
 		}
 	}
 }

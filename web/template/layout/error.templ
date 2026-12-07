@@ -1,9 +1,15 @@
 package layout
 
 import (
+	"context"
 	"strconv"
 	"xiazki/internal/i18n"
 )
+
+// StatusText says what an HTTP status means, for errors without a message.
+func StatusText(ctx context.Context, code int) string {
+	return i18n.T(ctx).Layout.Status(code)
+}
 
 templ Error(code int, message string) {
 	@Base(strconv.Itoa(code)) {

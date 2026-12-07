@@ -34,6 +34,7 @@ type Layout struct {
 	AddBook     string
 	Profile     string
 	BackToBooks string
+	Status      func(code int) string // an HTTP status, for error pages and toasts
 }
 
 // Components is text in shared UI pieces (web/template/components).

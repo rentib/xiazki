@@ -8,7 +8,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"xiazki/internal/covers"
 	"xiazki/internal/database"
@@ -140,7 +139,7 @@ func WithID(f func(*echo.Context, int64) error) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 		if err != nil || id <= 0 {
-			return echo.NewHTTPError(http.StatusBadRequest, "Invalid id")
+			return echo.ErrBadRequest
 		}
 		return f(c, id)
 	}
@@ -148,19 +147,9 @@ func WithID(f func(*echo.Context, int64) error) echo.HandlerFunc {
 
 func bind(c *echo.Context, v any) error {
 	if c.Bind(v) != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid form data")
+		return echo.ErrBadRequest
 	}
 	return nil
-}
-
-// statusText is http.StatusText in sentence case ("Not found"), matching
-// the app's own messages.
-func statusText(code int) string {
-	s := http.StatusText(code)
-	if len(s) < 2 {
-		return s
-	}
-	return s[:1] + strings.ToLower(s[1:])
 }
 
 // ErrorHandler maps errors to responses: sql.ErrNoRows is 404, echo.HTTPError
@@ -170,17 +159,17 @@ func ErrorHandler(c *echo.Context, err error) {
 	if r, _ := echo.UnwrapResponse(c.Response()); r != nil && r.Committed {
 		return
 	}
-	code, msg := http.StatusInternalServerError, "Something went wrong"
+	code, msg := http.StatusInternalServerError, ""
 	var he *echo.HTTPError
 	switch {
 	case errors.As(err, &he):
-		code, msg = he.Code, cmp.Or(he.Message, statusText(he.Code))
+		code, msg = he.Code, he.Message
 	case errors.Is(err, sql.ErrNoRows):
-		code, msg = http.StatusNotFound, "Not found"
+		code = http.StatusNotFound
 	case echo.StatusCode(err) != 0: // echo's sentinel errors (ErrNotFound, CSRF, rate limit, ...)
 		code = echo.StatusCode(err)
-		msg = statusText(code)
 	}
+	msg = cmp.Or(msg, layout.StatusText(c.Request().Context(), code))
 	if c.Request().Method == http.MethodHead {
 		err = c.NoContent(code)
 	} else if isHX(c) {

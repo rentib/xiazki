@@ -111,7 +111,7 @@ func (h *Handler) RequireAuth(next echo.HandlerFunc) echo.HandlerFunc {
 func (h *Handler) RequireHX(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		if !isHX(c) {
-			return echo.NewHTTPError(http.StatusBadRequest, "htmx request required")
+			return echo.ErrBadRequest
 		}
 		return next(c)
 	}
@@ -120,7 +120,7 @@ func (h *Handler) RequireHX(next echo.HandlerFunc) echo.HandlerFunc {
 func (h *Handler) RequireAdmin(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		if u := currentUser(c); u == nil || !u.IsAdmin() {
-			return echo.NewHTTPError(http.StatusForbidden, "Admins only")
+			return echo.ErrForbidden
 		}
 		return next(c)
 	}
@@ -295,7 +295,7 @@ func (h *Handler) PostUserTheme(c *echo.Context) error {
 	user := currentUser(c)
 	palette, mode := c.FormValue("palette"), c.FormValue("mode")
 	if !model.ValidTheme(palette, mode) {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid theme")
+		return echo.ErrBadRequest
 	}
 	user.Palette, user.Mode = palette, mode
 	if err := h.db.UpdateUser(c.Request().Context(), user, "palette", "mode"); err != nil {

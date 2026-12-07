@@ -81,7 +81,7 @@ type edition struct {
 func (h *Handler) GetAddBookAutofillSSE(c *echo.Context) error {
 	v, _, ok := parseAutofill(c.QueryParams())
 	if !ok {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid ISBN or empty search")
+		return echo.ErrBadRequest
 	}
 	ctx, cancel := context.WithTimeout(c.Request().Context(), 20*time.Second)
 	defer cancel()

@@ -40,14 +40,14 @@ func (h *Handler) PostAdminUser(c *echo.Context) error {
 func (h *Handler) PostAdminUserDisabled(c *echo.Context) error {
 	id, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid id")
+		return echo.ErrBadRequest
 	}
 	if id == currentUser(c).ID {
 		return echo.NewHTTPError(http.StatusBadRequest, "You can't disable yourself")
 	}
 	disabled, err := strconv.ParseBool(c.FormValue("disabled"))
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid value")
+		return echo.ErrBadRequest
 	}
 	if err := h.db.SetUserDisabled(c.Request().Context(), id, disabled); err != nil {
 		return err

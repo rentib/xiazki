@@ -166,7 +166,7 @@ func (h *Handler) sweepCovers(ctx context.Context) {
 func (h *Handler) GetCover(c *echo.Context) error {
 	name := c.Param("name")
 	if !covers.ValidName(name) {
-		return echo.NewHTTPError(http.StatusNotFound, "Not found")
+		return echo.ErrNotFound
 	}
 	c.Response().Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	return c.FileFS(name, os.DirFS(h.covers.Dir))
@@ -203,7 +203,7 @@ func (h *Handler) GetBookStats(c *echo.Context, bookID int64) error {
 func (h *Handler) postReview(c *echo.Context, id int64, withOpinion bool) error {
 	rating, err := strconv.ParseInt(c.FormValue("rating"), 10, 64)
 	if err != nil || rating < 0 || rating > 10 {
-		return echo.NewHTTPError(http.StatusBadRequest, "Invalid rating")
+		return echo.ErrBadRequest
 	}
 	r := &model.Review{UserID: currentUser(c).ID, BookID: id, Rating: rating, Opinion: c.FormValue("opinion")}
 	return h.db.UpsertReview(c.Request().Context(), r, withOpinion)
