@@ -1,7 +1,6 @@
 package model
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -357,25 +356,3 @@ func FromNames[T any, P interface {
 
 func PeopleFromNames(s string) []*Person { return FromNames[Person](s) }
 func TagsFromNames(s string) []*Tag      { return FromNames[Tag](s) }
-
-var usernameRe = regexp.MustCompile(`^[\p{L}\p{N}_.-]{3,30}$`)
-
-// ValidateUsername returns a user-facing error message, or "" if valid.
-func ValidateUsername(s string) string {
-	if !usernameRe.MatchString(s) {
-		return "Username must be 3-30 letters, digits, '_', '.' or '-'"
-	}
-	return ""
-}
-
-// ValidatePassword returns a user-facing error message, or "" if valid.
-// bcrypt only accepts up to 72 bytes.
-func ValidatePassword(s string) string {
-	switch {
-	case len(s) < 8:
-		return "Password must be at least 8 characters"
-	case len(s) > 72:
-		return "Password must be at most 72 bytes"
-	}
-	return ""
-}

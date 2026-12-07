@@ -1,6 +1,9 @@
 package auth
 
 import (
+	"context"
+	"regexp"
+
 	"xiazki/internal/i18n"
 	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
@@ -13,7 +16,55 @@ const (
 	Register Operation = "register"
 )
 
-// TODO: create a struct with form values
+// FormValues is the login/register form; admins create users with it too.
+type FormValues struct {
+	Username string `form:"username"`
+	Password string `form:"password"`
+	Confirm  string `form:"confirm"` // register only
+}
+
+// Validate checks a new account's credentials. With confirm, Confirm must
+// repeat the password.
+func (f FormValues) Validate(ctx context.Context, confirm bool) map[string]string {
+	errs := map[string]string{}
+	if msg := UsernameError(ctx, f.Username); msg != "" {
+		errs["username"] = msg
+	}
+	if msg := PasswordError(ctx, f.Password); msg != "" {
+		errs["password"] = msg
+	}
+	if confirm && f.Confirm != f.Password {
+		errs["confirm"] = i18n.T(ctx).Auth.Mismatch
+	}
+	return errs
+}
+
+var usernameRe = regexp.MustCompile(`^[\p{L}\p{N}_.-]{3,30}$`)
+
+// UsernameError says what's wrong with a username, or "" if it's fine.
+func UsernameError(ctx context.Context, s string) string {
+	if !usernameRe.MatchString(s) {
+		return i18n.T(ctx).Auth.BadUsername
+	}
+	return ""
+}
+
+// PasswordError says what's wrong with a new password, or "" if it's fine.
+// bcrypt only accepts up to 72 bytes.
+func PasswordError(ctx context.Context, s string) string {
+	switch {
+	case len(s) < 8:
+		return i18n.T(ctx).Auth.ShortPassword
+	case len(s) > 72:
+		return i18n.T(ctx).Auth.LongPassword
+	}
+	return ""
+}
+
+func UsernameTaken(ctx context.Context) string      { return i18n.T(ctx).Auth.UsernameTaken }
+func RegistrationClosed(ctx context.Context) string { return i18n.T(ctx).Auth.RegistrationClosed }
+func BadLogin(ctx context.Context) string           { return i18n.T(ctx).Auth.BadLogin }
+func SSOFailed(ctx context.Context) string          { return i18n.T(ctx).Auth.SSOFailed }
 
 type Data struct {
 	Op     Operation

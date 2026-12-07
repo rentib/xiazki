@@ -48,7 +48,7 @@ func (h *Handler) GetOIDCCallback(c *echo.Context) error {
 	if err != nil {
 		return h.oidcFailed(c, err)
 	}
-	if msg := model.ValidateUsername(id.Username); msg != "" {
+	if msg := auth.UsernameError(ctx, id.Username); msg != "" {
 		return h.oidcFailed(c, echo.NewHTTPError(http.StatusBadRequest, "username "+id.Username+": "+msg))
 	}
 	var role model.Role
@@ -77,5 +77,5 @@ func (h *Handler) GetOIDCCallback(c *echo.Context) error {
 func (h *Handler) oidcFailed(c *echo.Context, err error) error {
 	c.Logger().Warn("sso login failed", "error", err)
 	c.Response().WriteHeader(http.StatusUnauthorized)
-	return Render(c, auth.Show(auth.Data{Op: auth.Login, OIDC: true, Error: "SSO login failed"}))
+	return Render(c, auth.Show(auth.Data{Op: auth.Login, OIDC: true, Error: auth.SSOFailed(c.Request().Context())}))
 }

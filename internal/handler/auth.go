@@ -134,12 +134,6 @@ func (h *Handler) registrationOpen(c *echo.Context) (bool, error) {
 	return !has, err
 }
 
-type AuthForm struct {
-	Username string `form:"username"`
-	Password string `form:"password"`
-	Confirm  string `form:"confirm"` // register only
-}
-
 func (h *Handler) GetLogin(c *echo.Context) error {
 	if currentUser(c) != nil {
 		return c.Redirect(http.StatusSeeOther, "/books")
@@ -181,21 +175,11 @@ func (h *Handler) firstUser(c *echo.Context) (bool, error) {
 // createUser binds and validates a username/password form and creates the
 // user. Validation problems come back as form errors (u is then nil).
 // With confirm, the form's "confirm" field must repeat the password.
-func (h *Handler) createUser(c *echo.Context, confirm bool) (u *model.User, form AuthForm, errs map[string]string, err error) {
+func (h *Handler) createUser(c *echo.Context, confirm bool) (u *model.User, form auth.FormValues, errs map[string]string, err error) {
 	if err = bind(c, &form); err != nil {
 		return
 	}
-	errs = map[string]string{}
-	if msg := model.ValidateUsername(form.Username); msg != "" {
-		errs["username"] = msg
-	}
-	if msg := model.ValidatePassword(form.Password); msg != "" {
-		errs["password"] = msg
-	}
-	if confirm && form.Confirm != form.Password {
-		errs["confirm"] = "Passwords don't match"
-	}
-	if len(errs) > 0 {
+	if errs = form.Validate(c.Request().Context(), confirm); len(errs) > 0 {
 		return
 	}
 	u = &model.User{Username: form.Username}
@@ -203,7 +187,7 @@ func (h *Handler) createUser(c *echo.Context, confirm bool) (u *model.User, form
 		return
 	}
 	if err = h.db.CreateUser(c.Request().Context(), u); errors.Is(err, database.ErrConflict) {
-		u, err, errs["username"] = nil, nil, "Username already taken"
+		u, err, errs["username"] = nil, nil, auth.UsernameTaken(c.Request().Context())
 	}
 	return
 }
@@ -212,7 +196,7 @@ func (h *Handler) PostRegister(c *echo.Context) error {
 	if open, err := h.registrationOpen(c); err != nil {
 		return err
 	} else if !open {
-		return Render(c, auth.Form(auth.Data{Op: auth.Register, Errors: map[string]string{"username": "Registration is closed"}}))
+		return Render(c, auth.Form(auth.Data{Op: auth.Register, Errors: map[string]string{"username": auth.RegistrationClosed(c.Request().Context())}}))
 	}
 	u, form, errs, err := h.createUser(c, true)
 	if err != nil {
@@ -228,7 +212,7 @@ func (h *Handler) PostRegister(c *echo.Context) error {
 }
 
 func (h *Handler) PostLogin(c *echo.Context) error {
-	var form AuthForm
+	var form auth.FormValues
 	if err := bind(c, &form); err != nil {
 		return err
 	}
@@ -243,7 +227,7 @@ func (h *Handler) PostLogin(c *echo.Context) error {
 		return Render(c, auth.Form(auth.Data{
 			Op:     auth.Login,
 			Values: map[string]string{"username": form.Username},
-			Errors: map[string]string{"password": "Invalid username or password"},
+			Errors: map[string]string{"password": auth.BadLogin(c.Request().Context())},
 		}))
 	}
 	if err := h.startSession(c, u); err != nil {

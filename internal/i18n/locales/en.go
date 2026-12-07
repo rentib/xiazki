@@ -183,6 +183,15 @@ var en = Messages{
 		Password:        "Password",
 		Confirm:         "Confirm password",
 		SignIn:          "Sign in",
+
+		BadUsername:        "Username must be 3-30 letters, digits, '_', '.' or '-'",
+		ShortPassword:      "Password must be at least 8 characters",
+		LongPassword:       "Password must be at most 72 bytes",
+		Mismatch:           "Passwords don't match",
+		UsernameTaken:      "Username already taken",
+		RegistrationClosed: "Registration is closed",
+		BadLogin:           "Invalid username or password",
+		SSOFailed:          "SSO login failed",
 	},
 
 	Profile: Profile{

@@ -200,6 +200,15 @@ type Auth struct {
 	Password        string
 	Confirm         string
 	SignIn          string
+
+	BadUsername        string
+	ShortPassword      string
+	LongPassword       string
+	Mismatch           string
+	UsernameTaken      string
+	RegistrationClosed string
+	BadLogin           string
+	SSOFailed          string
 }
 
 // Profile is the profile page: account, appearance and password.
