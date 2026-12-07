@@ -22,4 +22,18 @@ var en = Messages{
 			Dropped:  "Dropped",
 		},
 	},
+
+	Books: Books{
+		Title:      "Books",
+		SearchHint: "Title, author, ISBN, tag:…",
+		Search:     "Search books",
+		Filter:     "Filter books",
+		Status:     "Status",
+		AllBooks:   "All books",
+		Reading:    "Reading",
+		Finished:   "Finished",
+		Dropped:    "Dropped",
+		ToRead:     "To read",
+		Unread:     "Unread",
+	},
 }

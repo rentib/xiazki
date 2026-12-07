@@ -13,6 +13,7 @@ type Messages struct {
 
 	Layout     Layout
 	Components Components
+	Books      Books
 }
 
 type Layout struct {
@@ -35,4 +36,19 @@ type Events struct {
 	Finished string
 	Reading  string
 	Dropped  string
+}
+
+// Books is the book list and its search.
+type Books struct {
+	Title      string
+	SearchHint string // placeholder
+	Search     string // search field label
+	Filter     string // filter button label
+	Status     string
+	AllBooks   string
+	Reading    string
+	Finished   string
+	Dropped    string
+	ToRead     string
+	Unread     string
 }

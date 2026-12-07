@@ -1,6 +1,7 @@
 package books
 
 import (
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
@@ -12,17 +13,8 @@ type Data struct {
 	Status string
 }
 
-var statuses = []struct{ Value, Label string }{
-	{"", "All books"},
-	{"reading", "Reading"},
-	{"finished", "Finished"},
-	{"dropped", "Dropped"},
-	{"to_read", "To read"},
-	{"unread", "Unread"},
-}
-
 templ Show(data Data) {
-	@layout.Base("Books") {
+	@layout.Base(i18n.T(ctx).Books.Title) {
 		@Search(data)
 		@c.BookList(data.Books)
 	}
@@ -32,6 +24,16 @@ templ Show(data Data) {
 // Filters live behind a generic filter button; a dot marks a non-default
 // filter (see input.css) without saying which.
 templ Search(data Data) {
+	{{
+		statuses := []struct{ Value, Label string }{
+			{"", i18n.T(ctx).Books.AllBooks},
+			{"reading", i18n.T(ctx).Books.Reading},
+			{"finished", i18n.T(ctx).Books.Finished},
+			{"dropped", i18n.T(ctx).Books.Dropped},
+			{"to_read", i18n.T(ctx).Books.ToRead},
+			{"unread", i18n.T(ctx).Books.Unread},
+		}
+	}}
 	<form
 		class="flex gap-2 px-4 sm:px-0"
 		role="search"
@@ -45,15 +47,15 @@ templ Search(data Data) {
 			type="search"
 			name="q"
 			value={ data.Query }
-			placeholder="Title, author, ISBN, tag:…"
-			aria-label="Search books"
+			placeholder={ i18n.T(ctx).Books.SearchHint }
+			aria-label={ i18n.T(ctx).Books.Search }
 			class={ c.Field + " h-11 placeholder:text-sm" }
 		/>
 		<div class="relative shrink-0">
 			<button
 				type="button"
 				data-toggle="book-filters"
-				aria-label="Filter books"
+				aria-label={ i18n.T(ctx).Books.Filter }
 				aria-haspopup="true"
 				class="bg-background border-gray hover:bg-background1 focus-visible:ring-blue-light relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-md border focus:outline-none focus-visible:ring-2"
 			>
@@ -66,7 +68,7 @@ templ Search(data Data) {
 				id="book-filters"
 				class="bg-popover text-popover-foreground border-gray absolute right-0 z-40 mt-1 hidden w-56 rounded-md border p-1 shadow-lg"
 			>
-				<p class="text-foreground3 px-3 pb-1 pt-2 text-xs font-medium uppercase">Status</p>
+				<p class="text-foreground3 px-3 pb-1 pt-2 text-xs font-medium uppercase">{ i18n.T(ctx).Books.Status }</p>
 				for _, st := range statuses {
 					<label class="hover:bg-background2 flex min-h-11 cursor-pointer items-center gap-3 rounded px-3">
 						<input type="radio" name="status" value={ st.Value } checked?={ st.Value == data.Status } class="accent-blue h-4 w-4"/>
