@@ -1,11 +1,13 @@
 package add_book
 
 import (
+	"context"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"xiazki/internal/covers"
+	"xiazki/internal/i18n"
 	"xiazki/internal/utils"
 	"xiazki/internal/model"
 	c "xiazki/web/template/components"
@@ -32,35 +34,35 @@ type BookFormValues struct {
 	RemoveCover  bool   `json:"remove_cover,omitempty" form:"remove_cover"`
 }
 
-func (b BookFormValues) Validate() map[string]string {
+func (b BookFormValues) Validate(ctx context.Context) map[string]string {
 	errors := make(map[string]string)
 	if strings.TrimSpace(b.Title) == "" {
-		errors["title"] = "Title is required"
+		errors["title"] = i18n.T(ctx).AddBook.TitleRequired
 	}
 	if len(model.SplitNames(b.Authors)) == 0 {
-		errors["authors"] = "At least one author is required"
+		errors["authors"] = i18n.T(ctx).AddBook.AuthorsRequired
 	}
 	if b.PublishDate != "" {
 		if d := model.NormalizeDate(b.PublishDate); !publishDateRe.MatchString(d) {
-			errors["publish_date"] = "Use YYYY, YYYY-MM or YYYY-MM-DD"
+			errors["publish_date"] = i18n.T(ctx).AddBook.BadDate
 		}
 	}
 	for field, v := range map[string]string{"page_count": b.PageCount, "series_number": b.SeriesNumber} {
 		if n, err := strconv.ParseInt(v, 10, 64); v != "" && (err != nil || n < 0) {
-			errors[field] = "Must be a positive number"
+			errors[field] = i18n.T(ctx).AddBook.NotPositive
 		}
 	}
 	if b.ISBN10 != "" && !utils.IsValidISBN10(b.ISBN10) {
-		errors["isbn10"] = "Invalid ISBN-10"
+		errors["isbn10"] = i18n.T(ctx).AddBook.BadISBN10
 	}
 	if b.ISBN13 != "" && !utils.IsValidISBN13(b.ISBN13) {
-		errors["isbn13"] = "Invalid ISBN-13"
+		errors["isbn13"] = i18n.T(ctx).AddBook.BadISBN13
 	}
 	if b.Cover != "" && !covers.ValidName(b.Cover) {
-		errors["cover_url"] = "Invalid cover"
+		errors["cover_url"] = i18n.T(ctx).AddBook.BadCover
 	}
 	if u, err := url.Parse(b.CoverURL); b.CoverURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https")) {
-		errors["cover_url"] = "Must be an http(s) URL"
+		errors["cover_url"] = i18n.T(ctx).AddBook.BadCoverURL
 	}
 	return errors
 }
@@ -130,12 +132,15 @@ type Data struct {
 }
 
 templ Show(data Data) {
-	{{ title := map[Operation]string{Add: "Add Book", Edit: "Edit Book"}[data.Op] }}
+	{{ title := i18n.T(ctx).AddBook.AddTitle }}
+	if data.Op == Edit {
+		{{ title = i18n.T(ctx).AddBook.EditTitle }}
+	}
 	@layout.Base(title) {
 		<div class="bg-background-soft mx-auto max-w-4xl rounded-lg p-6 shadow-sm">
 			<div class="mb-6 flex items-center justify-between">
 				<h1 class="text-2xl font-bold">{ title }</h1>
-				<button type="button" class={ c.Btn("green") } hx-get="/add_book/autofill" hx-target="#modal">Autofill</button>
+				<button type="button" class={ c.Btn("green") } hx-get="/add_book/autofill" hx-target="#modal">{ i18n.T(ctx).AddBook.Autofill }</button>
 			</div>
 			@Form(data)
 		</div>
@@ -160,8 +165,8 @@ templ Form(data Data) {
 	>
 		@fields(data.Values, data.Errors)
 		<div class="flex gap-2">
-			<a href={ templ.SafeURL(cancel) } class={ c.Outline("gray") + " flex min-h-11 items-center justify-center" }>Cancel</a>
-			<button type="submit" class={ c.Btn("blue") + " min-h-11 flex-1" }>Save</button>
+			<a href={ templ.SafeURL(cancel) } class={ c.Outline("gray") + " flex min-h-11 items-center justify-center" }>{ i18n.T(ctx).AddBook.Cancel }</a>
+			<button type="submit" class={ c.Btn("blue") + " min-h-11 flex-1" }>{ i18n.T(ctx).AddBook.Save }</button>
 		</div>
 	</form>
 }
@@ -174,42 +179,40 @@ var (
 	isbn10  = templ.Attributes{"autocapitalize": "characters", "autocorrect": "off", "spellcheck": "false"} // may end in X
 )
 
-const commaHint = "Separate names with commas"
-
 templ fields(v BookFormValues, e map[string]string) {
-	@c.Input("title", "Title", "", "text", e, v.Title)
-	@c.InputHint("authors", "Authors", commaHint, "", "text", e, v.Authors, nil)
-	@c.InputHint("tags", "Tags", "Separate tags with commas", "", "text", e, v.Tags, nil)
-	@c.InputHint("translators", "Translators", commaHint, "", "text", e, v.Translators, nil)
-	@c.InputHint("narrators", "Narrators", commaHint, "", "text", e, v.Narrators, nil)
-	@c.Input("summary", "Summary", "", "textarea", e, v.Summary)
+	@c.Input("title", i18n.T(ctx).AddBook.Title, "", "text", e, v.Title)
+	@c.InputHint("authors", i18n.T(ctx).AddBook.Authors, i18n.T(ctx).AddBook.NamesHint, "", "text", e, v.Authors, nil)
+	@c.InputHint("tags", i18n.T(ctx).AddBook.Tags, i18n.T(ctx).AddBook.TagsHint, "", "text", e, v.Tags, nil)
+	@c.InputHint("translators", i18n.T(ctx).AddBook.Translators, i18n.T(ctx).AddBook.NamesHint, "", "text", e, v.Translators, nil)
+	@c.InputHint("narrators", i18n.T(ctx).AddBook.Narrators, i18n.T(ctx).AddBook.NamesHint, "", "text", e, v.Narrators, nil)
+	@c.Input("summary", i18n.T(ctx).AddBook.Summary, "", "textarea", e, v.Summary)
 	<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-		@c.InputAttrs("isbn10", "ISBN-10", "", "text", e, v.ISBN10, isbn10)
-		@c.InputAttrs("isbn13", "ISBN-13", "", "text", e, v.ISBN13, numeric)
-		@c.InputAttrs("language", "Language", "ISO code, e.g. en", "text", e, v.Language, code)
-		@c.Input("publisher", "Publisher", "", "text", e, v.Publisher)
-		@c.InputAttrs("publish_date", "Publish Date", "YYYY, YYYY-MM or YYYY-MM-DD", "text", e, v.PublishDate, code)
-		@c.InputAttrs("page_count", "Page Count", "", "number", e, v.PageCount, numeric)
-		@c.Input("series_name", "Series Name", "", "text", e, v.SeriesName)
-		@c.InputAttrs("series_number", "Series Number", "", "number", e, v.SeriesNumber, numeric)
+		@c.InputAttrs("isbn10", i18n.T(ctx).AddBook.ISBN10, "", "text", e, v.ISBN10, isbn10)
+		@c.InputAttrs("isbn13", i18n.T(ctx).AddBook.ISBN13, "", "text", e, v.ISBN13, numeric)
+		@c.InputAttrs("language", i18n.T(ctx).AddBook.Language, i18n.T(ctx).AddBook.LanguageHint, "text", e, v.Language, code)
+		@c.Input("publisher", i18n.T(ctx).AddBook.Publisher, "", "text", e, v.Publisher)
+		@c.InputAttrs("publish_date", i18n.T(ctx).AddBook.PublishDate, i18n.T(ctx).AddBook.DateHint, "text", e, v.PublishDate, code)
+		@c.InputAttrs("page_count", i18n.T(ctx).AddBook.PageCount, "", "number", e, v.PageCount, numeric)
+		@c.Input("series_name", i18n.T(ctx).AddBook.SeriesName, "", "text", e, v.SeriesName)
+		@c.InputAttrs("series_number", i18n.T(ctx).AddBook.SeriesNumber, "", "number", e, v.SeriesNumber, numeric)
 	</div>
 	if v.Cover != "" {
 		<input type="hidden" name="cover" value={ v.Cover }/>
 		<div class="flex items-end gap-4">
-			<img src={ "/covers/" + v.Cover } alt="Current cover" class="h-40 rounded-md shadow-sm"/>
-			<label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" name="remove_cover" value="true" class="h-4 w-4"/> Remove cover</label>
+			<img src={ "/covers/" + v.Cover } alt={ i18n.T(ctx).AddBook.CurrentCover } class="h-40 rounded-md shadow-sm"/>
+			<label class="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" name="remove_cover" value="true" class="h-4 w-4"/> { i18n.T(ctx).AddBook.RemoveCover }</label>
 		</div>
 	}
 	// Cover URL and upload share a row (URL gets the space). The native file
 	// control is visually hidden behind a button-styled label; app.js shows
 	// the chosen file name.
 	<div>
-		<label for="form-field-cover_url" class="block text-sm font-medium">Cover: URL or upload</label>
+		<label for="form-field-cover_url" class="block text-sm font-medium">{ i18n.T(ctx).AddBook.Cover }</label>
 		<div class="mt-1 flex gap-2">
-			<input id="form-field-cover_url" class={ c.Field + " h-11 min-w-0 flex-1" } name="cover_url" type="url" value={ v.CoverURL } placeholder="Downloaded when you save" { code... }/>
-			<label class={ c.Outline("gray") + " relative flex min-h-11 shrink-0 items-center gap-2 px-3 has-[input:focus-visible]:ring-2" } title="Upload an image">
+			<input id="form-field-cover_url" class={ c.Field + " h-11 min-w-0 flex-1" } name="cover_url" type="url" value={ v.CoverURL } placeholder={ i18n.T(ctx).AddBook.CoverURLHint } { code... }/>
+			<label class={ c.Outline("gray") + " relative flex min-h-11 shrink-0 items-center gap-2 px-3 has-[input:focus-visible]:ring-2" } title={ i18n.T(ctx).AddBook.UploadHint }>
 				@c.IconUpload()
-				<span class="sr-only sm:not-sr-only">Upload</span>
+				<span class="sr-only sm:not-sr-only">{ i18n.T(ctx).AddBook.Upload }</span>
 				<input type="file" id="cover_file" name="cover_file" accept="image/jpeg,image/png,image/webp,image/gif" class="sr-only" data-file-name="cover-file-name"/>
 			</label>
 		</div>

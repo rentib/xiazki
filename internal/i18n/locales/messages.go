@@ -15,6 +15,7 @@ type Messages struct {
 	Components Components
 	Books      Books
 	Book       Book
+	AddBook    AddBook
 }
 
 type Layout struct {
@@ -93,4 +94,49 @@ type Book struct {
 	Date             string // add-event modal
 	UnknownEventType string
 	InvalidDate      string
+}
+
+// AddBook is the add/edit book form.
+type AddBook struct {
+	AddTitle  string
+	EditTitle string
+	Autofill  string
+	Cancel    string
+	Save      string
+
+	Title        string
+	Authors      string
+	Tags         string
+	Translators  string
+	Narrators    string
+	Summary      string
+	ISBN10       string
+	ISBN13       string
+	Language     string
+	Publisher    string
+	PublishDate  string
+	PageCount    string
+	SeriesName   string
+	SeriesNumber string
+
+	NamesHint    string // under the people fields
+	TagsHint     string
+	LanguageHint string // placeholder
+	DateHint     string // placeholder
+
+	CurrentCover string // alt text
+	RemoveCover  string
+	Cover        string
+	CoverURLHint string // placeholder
+	UploadHint   string // tooltip
+	Upload       string
+
+	TitleRequired   string
+	AuthorsRequired string
+	BadDate         string
+	NotPositive     string
+	BadISBN10       string
+	BadISBN13       string
+	BadCover        string
+	BadCoverURL     string
 }

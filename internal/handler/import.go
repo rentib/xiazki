@@ -167,7 +167,7 @@ func parseImportRow(line int, get func(column string) string) importLine {
 		// Without an ISBN the edition is unknown, so nothing is looked up.
 		return invalid("without an ISBN, title and authors are needed")
 	}
-	errs := row.Book.Validate()
+	errs := row.Book.Validate(context.Background()) // import messages are English for now
 	delete(errs, "title") // both may come from the lookup
 	delete(errs, "authors")
 	if fields := slices.Sorted(maps.Keys(errs)); len(fields) > 0 {

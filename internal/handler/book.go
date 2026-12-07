@@ -93,7 +93,7 @@ func (h *Handler) saveBook(c *echo.Context, op add_book.Operation, id int64) err
 	if err := bind(c, &v); err != nil {
 		return err
 	}
-	data := add_book.Data{Op: op, BookID: id, Errors: v.Validate()}
+	data := add_book.Data{Op: op, BookID: id, Errors: v.Validate(c.Request().Context())}
 	if len(data.Errors) == 0 {
 		if field, err := h.resolveCover(c, &v); err != nil {
 			msg := err.Error()
