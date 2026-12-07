@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"xiazki/internal/database"
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	"xiazki/web/template/auth"
 	"xiazki/web/template/profile"
@@ -84,6 +85,8 @@ func (h *Handler) LoadUser(next echo.HandlerFunc) echo.HandlerFunc {
 			switch {
 			case err == nil:
 				c.Set(userKey, u)
+				r := c.Request()
+				c.SetRequest(r.WithContext(i18n.WithLang(r.Context(), i18n.Match(u.Language))))
 			case errors.Is(err, sql.ErrNoRows):
 				h.setSessionCookie(c, "", -1)
 			default:
@@ -277,12 +280,12 @@ func (h *Handler) PostUserChangePassword(c *echo.Context) error {
 
 func (h *Handler) PostUserTheme(c *echo.Context) error {
 	user := currentUser(c)
-	palette, mode := c.FormValue("palette"), c.FormValue("mode")
-	if !model.ValidTheme(palette, mode) {
+	palette, mode, lang := c.FormValue("palette"), c.FormValue("mode"), c.FormValue("language")
+	if !model.ValidTheme(palette, mode) || !i18n.Supported(lang) {
 		return echo.ErrBadRequest
 	}
-	user.Palette, user.Mode = palette, mode
-	if err := h.db.UpdateUser(c.Request().Context(), user, "palette", "mode"); err != nil {
+	user.Palette, user.Mode, user.Language = palette, mode, lang
+	if err := h.db.UpdateUser(c.Request().Context(), user, "palette", "mode", "language"); err != nil {
 		return err
 	}
 	c.Response().Header().Set("HX-Refresh", "true")

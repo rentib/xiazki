@@ -41,6 +41,19 @@ func fill(dst, src reflect.Value) {
 	}
 }
 
+// Languages lists the supported languages, the default first.
+func Languages() []*locales.Messages { return languages }
+
+// Supported reports whether tag is exactly one of the languages' tags.
+func Supported(tag string) bool {
+	for _, m := range languages {
+		if m.Lang == tag {
+			return true
+		}
+	}
+	return false
+}
+
 // Match picks the best supported language for an Accept-Language header,
 // falling back to the default.
 func Match(acceptLanguage string) *locales.Messages {

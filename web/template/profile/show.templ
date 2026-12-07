@@ -50,6 +50,15 @@ func modes(ctx context.Context) []c.Option {
 	return options(model.Modes, names)
 }
 
+// languages are the language choices, each named in its own language.
+func languages() []c.Option {
+	out := make([]c.Option, len(i18n.Languages()))
+	for i, m := range i18n.Languages() {
+		out[i] = c.Option{Value: m.Lang, Label: m.Name, Hint: m.Lang}
+	}
+	return out
+}
+
 // options labels values by names, falling back to the value itself.
 func options(values []string, names map[string]string) []c.Option {
 	out := make([]c.Option, len(values))
@@ -85,9 +94,10 @@ templ Show(data Data) {
 			</div>
 			<form class={ c.Card + " space-y-4" } hx-post="/user/theme" hx-trigger="change">
 				<h3 class="font-medium">{ i18n.T(ctx).Profile.Appearance }</h3>
-				<div class="grid gap-4 sm:grid-cols-2">
+				<div class="grid gap-4 sm:grid-cols-3">
 					@c.Dropdown("palette", i18n.T(ctx).Profile.Palette, palettes(ctx), data.User.Palette)
 					@c.Dropdown("mode", i18n.T(ctx).Profile.Mode, modes(ctx), data.User.Mode)
+					@c.Dropdown("language", i18n.T(ctx).Profile.Language, languages(), data.User.Language)
 				</div>
 			</form>
 			if !data.SSO && data.User.Password != "" {

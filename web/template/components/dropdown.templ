@@ -2,8 +2,9 @@ package components
 
 import "strconv"
 
-// Option is one choice of a Dropdown.
-type Option struct{ Value, Label string }
+// Option is one choice of a Dropdown. Hint, if any, is shown dimmed after
+// the label in the open list only (e.g. a language code).
+type Option struct{ Value, Label, Hint string }
 
 // label is the label of the option with value v, or v.
 func label(options []Option, v string) string {
@@ -49,7 +50,12 @@ templ Dropdown(name, title string, options []Option, current string) {
 						aria-selected={ strconv.FormatBool(o.Value == current) }
 						class="hover:bg-background2 focus-visible:bg-background2 group flex min-h-11 w-full cursor-pointer items-center justify-between rounded px-3 text-left focus:outline-none aria-selected:font-semibold"
 					>
-						{ o.Label }
+						<span>
+							<span data-option-label>{ o.Label }</span>
+							if o.Hint != "" {
+								<span class="text-foreground3 ml-1 font-normal">{ o.Hint }</span>
+							}
+						</span>
 						<span class="text-blue-light invisible group-aria-selected:visible">✓</span>
 					</button>
 				</li>

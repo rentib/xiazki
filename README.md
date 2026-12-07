@@ -28,7 +28,7 @@ features, but at least it deals with the aforementioned problems :-).
 - [ ] translations
   - [x] UI text in `internal/i18n/locales`
   - [ ] JS strings (`app.js`, `scanner.js`)
-  - [ ] per-user language setting
+  - [x] per-user language setting
   - [ ] localized numbers (`7.5` → `7,5`)
 - [x] searching by tag (`tag:fiction`, `tag:"science fiction"`)
 - [ ] tag suggestions while typing a `tag:` term in the search box

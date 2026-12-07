@@ -12,7 +12,7 @@ import (
 
 // SchemaVersion must be bumped whenever any model below changes. A database
 // with a different version is refused at startup (there are no migrations).
-const SchemaVersion = 7
+const SchemaVersion = 8
 
 // Models lists every table, in creation order (referenced tables first).
 var Models = []any{
@@ -54,6 +54,7 @@ type User struct {
 	Disabled    bool   `bun:"disabled,notnull,default:false"`
 	Palette     string `bun:"palette,notnull,default:'default'"`
 	Mode        string `bun:"mode,notnull,default:'auto'"`
+	Language    string `bun:"language,notnull,default:'en'"` // a locales.Messages.Lang
 	Timestamps
 }
 

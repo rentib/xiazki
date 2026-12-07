@@ -56,6 +56,12 @@ func TestMatch(t *testing.T) {
 	}
 }
 
+func TestSupported(t *testing.T) {
+	if !Supported("en") || Supported("xx") || Supported("") {
+		t.Error("Supported: want only en")
+	}
+}
+
 func TestStatus(t *testing.T) {
 	for code, want := range map[int]string{
 		http.StatusNotFound:            "Not found",

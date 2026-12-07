@@ -83,10 +83,8 @@
     if (!opt) return;
     const box = opt.closest("[data-dropdown]");
     const input = box.querySelector("input[type=hidden]");
-    box.querySelector("[data-dropdown-label]").textContent = opt.textContent
-      .trim()
-      .replace(/✓$/, "")
-      .trim();
+    box.querySelector("[data-dropdown-label]").textContent =
+      opt.querySelector("[data-option-label]").textContent;
     box
       .querySelectorAll("[data-value]")
       .forEach((o) => o.setAttribute("aria-selected", o === opt));

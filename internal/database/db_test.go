@@ -144,12 +144,12 @@ func TestUsersAndSessions(t *testing.T) {
 	if err := db.CreateUser(ctx, &model.User{Username: "bob"}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate username: %v", err)
 	}
-	if u, err := db.UserByName(ctx, "bob"); err != nil || u.Palette != "default" || u.Mode != "auto" {
+	if u, err := db.UserByName(ctx, "bob"); err != nil || u.Palette != "default" || u.Mode != "auto" || u.Language != "en" {
 		t.Fatalf("default theme: %+v, %v", u, err)
 	}
-	bob.Palette, bob.Mode = "gruvbox", "dark"
-	must(t, db.UpdateUser(ctx, bob, "palette", "mode"))
-	if u, _ := db.UserByName(ctx, "bob"); u.Palette != "gruvbox" || u.Mode != "dark" || u.Password != bob.Password {
+	bob.Palette, bob.Mode, bob.Language = "gruvbox", "dark", "xx"
+	must(t, db.UpdateUser(ctx, bob, "palette", "mode", "language"))
+	if u, _ := db.UserByName(ctx, "bob"); u.Palette != "gruvbox" || u.Mode != "dark" || u.Language != "xx" || u.Password != bob.Password {
 		t.Fatalf("theme not saved: %+v", u)
 	}
 

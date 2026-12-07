@@ -12,6 +12,7 @@ import (
 // back to it for anything they leave out.
 var en = Messages{
 	Lang: "en",
+	Name: "English",
 
 	Date:  func(t time.Time) string { return t.Format("January 2, 2006") },
 	Month: func(t time.Time) string { return t.Format("January 2006") },
@@ -208,6 +209,7 @@ var en = Messages{
 		Palette:    "Palette",
 		Palettes:   Palettes{Default: "Default", Gruvbox: "Gruvbox"},
 		Mode:       "Mode",
+		Language:   "Language",
 		Modes:      Modes{Auto: "Auto", Light: "Light", Dark: "Dark"},
 
 		ChangePassword:  "Change password",

@@ -106,8 +106,8 @@ func Render(c *echo.Context, component templ.Component) error {
 	return component.Render(ctx, c.Response())
 }
 
-// Lang picks the language for the request's text. A user setting will take
-// precedence over the browser's once there is more than one language.
+// Lang picks the language for the request's text from the browser's.
+// LoadUser then applies the logged-in user's choice.
 func Lang(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
 		r := c.Request()

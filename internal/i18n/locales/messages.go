@@ -12,6 +12,7 @@ var All = []*Messages{&en}
 // through these fields, via i18n.T.
 type Messages struct {
 	Lang string // BCP 47 tag, e.g. "en"
+	Name string // the language's own name, e.g. "English"
 
 	Date  func(t time.Time) string // a day, e.g. "January 2, 2006"
 	Month func(t time.Time) string // a month, e.g. "January 2006"
@@ -226,6 +227,7 @@ type Profile struct {
 	Palettes   Palettes
 	Mode       string
 	Modes      Modes
+	Language   string
 
 	ChangePassword  string
 	CurrentPassword string
