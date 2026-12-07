@@ -23,7 +23,7 @@ func init() {
 	matcher = language.NewMatcher(tags)
 }
 
-// fill copies src's text into dst's empty strings.
+// fill copies src's text into dst's empty strings and nil funcs.
 func fill(dst, src reflect.Value) {
 	switch dst.Kind() {
 	case reflect.Struct:
@@ -32,6 +32,10 @@ func fill(dst, src reflect.Value) {
 		}
 	case reflect.String:
 		if dst.String() == "" {
+			dst.Set(src)
+		}
+	case reflect.Func:
+		if dst.IsNil() {
 			dst.Set(src)
 		}
 	}

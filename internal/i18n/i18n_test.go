@@ -20,6 +20,10 @@ func TestDefaultComplete(t *testing.T) {
 			if v.String() == "" {
 				t.Errorf("en: %s is empty", path)
 			}
+		case reflect.Func:
+			if v.IsNil() {
+				t.Errorf("en: %s is nil", path)
+			}
 		}
 	}
 	walk(reflect.ValueOf(*languages[0]), "")
@@ -30,6 +34,16 @@ func TestFill(t *testing.T) {
 	fill(reflect.ValueOf(&pl).Elem(), reflect.ValueOf(languages[0]).Elem())
 	if pl.Lang != "pl" || pl.Layout.Books != "Książki" || pl.Layout.AddBook != languages[0].Layout.AddBook {
 		t.Errorf("pl = %+v, want Books kept and AddBook from en", pl)
+	}
+}
+
+func TestFillFunc(t *testing.T) {
+	type msgs struct{ N func(int) string }
+	en := msgs{N: func(int) string { return "en" }}
+	var pl msgs
+	fill(reflect.ValueOf(&pl).Elem(), reflect.ValueOf(en))
+	if pl.N == nil || pl.N(1) != "en" {
+		t.Error("nil func not filled from en")
 	}
 }
 
