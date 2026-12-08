@@ -171,6 +171,7 @@ func main() {
 
 	// htmx fragments and mutations
 	e.GET("/add_book/autofill", h.GetAddBookAutofill, auth, hx)
+	e.GET("/suggest/:field", h.GetSuggest, auth, hx)
 	upload := middleware.BodyLimit(12 << 20) // cover images are capped at 10 MB
 	e.POST("/add_book", h.PostAddBook, auth, hx, upload)
 	e.PUT("/book/:id/edit", withID(h.PutBookEdit), auth, hx, upload)

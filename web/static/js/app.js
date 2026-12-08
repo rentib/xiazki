@@ -27,7 +27,9 @@
     toast(xhr.responseText || xhr.statusText || "Request failed");
   });
   document.addEventListener("htmx:sendError", () => toast("Network error"));
-  document.addEventListener("toast", (e) => toast(e.detail.value, e.detail.kind ?? "ok"));
+  document.addEventListener("toast", (e) =>
+    toast(e.detail.value, e.detail.kind ?? "ok"),
+  );
 
   // Modals: click on the backdrop, [data-close-modal], or Escape.
   // [data-toggle=id] toggles an element; clicking elsewhere hides it again.
@@ -83,8 +85,9 @@
     if (!opt) return;
     const box = opt.closest("[data-dropdown]");
     const input = box.querySelector("input[type=hidden]");
-    box.querySelector("[data-dropdown-label]").textContent =
-      opt.querySelector("[data-option-label]").textContent;
+    box.querySelector("[data-dropdown-label]").textContent = opt.querySelector(
+      "[data-option-label]",
+    ).textContent;
     box
       .querySelectorAll("[data-value]")
       .forEach((o) => o.setAttribute("aria-selected", o === opt));
@@ -92,6 +95,71 @@
     if (input.value === opt.dataset.value) return;
     input.value = opt.dataset.value;
     input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  // Name suggestions under [data-suggest] fields (lists from /suggest/:field).
+  // A [data-multi] field holds a comma separated list: picking completes its
+  // last name. Options never take focus, so the input keeps it.
+  const suggestions = (box) => box.querySelector("[role=listbox]");
+  const pickSuggestion = (opt) => {
+    const box = opt.closest("[data-suggest]");
+    const input = box.querySelector("input");
+    const name = opt.dataset.suggestion;
+    if (input.hasAttribute("data-multi")) {
+      const i = input.value.lastIndexOf(",");
+      input.value =
+        (i < 0 ? "" : input.value.slice(0, i + 1) + " ") + name + ", ";
+    } else {
+      input.value = name;
+    }
+    suggestions(box)?.remove();
+    input.focus();
+  };
+  document.addEventListener("mousedown", (e) => {
+    if (e.target.closest("[data-suggestion]")) e.preventDefault();
+  });
+  document.addEventListener("click", (e) => {
+    const opt = e.target.closest("[data-suggestion]");
+    if (opt) pickSuggestion(opt);
+  });
+  // Capture phase, so Escape closes the list before it reaches the modal handler.
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      const box = e.target.closest?.("[data-suggest]");
+      const list = box && suggestions(box);
+      if (!list) return;
+      const opts = [...list.querySelectorAll("[data-suggestion]")];
+      const cur = opts.findIndex(
+        (o) => o.getAttribute("aria-selected") === "true",
+      );
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const n =
+          e.key === "ArrowDown"
+            ? (cur + 1) % opts.length
+            : (cur <= 0 ? opts.length : cur) - 1;
+        opts.forEach((o, i) => o.setAttribute("aria-selected", i === n));
+        opts[n].scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter" && cur >= 0) {
+        e.preventDefault();
+        pickSuggestion(opts[cur]);
+      } else if (e.key === "Escape") {
+        e.stopPropagation();
+        list.remove();
+      }
+    },
+    true,
+  );
+  document.addEventListener("focusout", (e) => {
+    const box = e.target.closest?.("[data-suggest]");
+    if (box && !box.contains(e.relatedTarget)) suggestions(box)?.remove();
+  });
+  // A list that arrives after the field lost focus is dropped.
+  document.addEventListener("htmx:beforeSwap", (e) => {
+    const box = e.detail.target.closest?.("[data-suggest]");
+    if (box && !box.contains(document.activeElement))
+      e.detail.shouldSwap = false;
   });
 
   // Autofill: copy a chosen match's values into the book form. Capture phase

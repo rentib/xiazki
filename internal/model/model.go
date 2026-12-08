@@ -278,6 +278,13 @@ type Review struct {
 	Timestamps
 }
 
+// Suggestion is an existing name offered while typing in the book form, with
+// the number of books using it.
+type Suggestion struct {
+	Name  string `bun:"name"`
+	Books int64  `bun:"books"`
+}
+
 type ReviewStats struct {
 	UserRating    int64            `bun:"user_rating"`
 	AverageRating float64          `bun:"average_rating"`

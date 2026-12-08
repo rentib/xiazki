@@ -8,8 +8,8 @@ import (
 	"strings"
 	"xiazki/internal/covers"
 	"xiazki/internal/i18n"
-	"xiazki/internal/utils"
 	"xiazki/internal/model"
+	"xiazki/internal/utils"
 	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
@@ -181,19 +181,19 @@ var (
 
 templ fields(v BookFormValues, e map[string]string) {
 	@c.Input("title", i18n.T(ctx).AddBook.Title, "", "text", e, v.Title)
-	@c.InputHint("authors", i18n.T(ctx).AddBook.Authors, i18n.T(ctx).AddBook.NamesHint, "", "text", e, v.Authors, nil)
-	@c.InputHint("tags", i18n.T(ctx).AddBook.Tags, i18n.T(ctx).AddBook.TagsHint, "", "text", e, v.Tags, nil)
-	@c.InputHint("translators", i18n.T(ctx).AddBook.Translators, i18n.T(ctx).AddBook.NamesHint, "", "text", e, v.Translators, nil)
-	@c.InputHint("narrators", i18n.T(ctx).AddBook.Narrators, i18n.T(ctx).AddBook.NamesHint, "", "text", e, v.Narrators, nil)
+	@suggestInput("authors", i18n.T(ctx).AddBook.Authors, i18n.T(ctx).AddBook.NamesHint, e, v.Authors, true)
+	@suggestInput("tags", i18n.T(ctx).AddBook.Tags, i18n.T(ctx).AddBook.TagsHint, e, v.Tags, true)
+	@suggestInput("translators", i18n.T(ctx).AddBook.Translators, i18n.T(ctx).AddBook.NamesHint, e, v.Translators, true)
+	@suggestInput("narrators", i18n.T(ctx).AddBook.Narrators, i18n.T(ctx).AddBook.NamesHint, e, v.Narrators, true)
 	@c.Input("summary", i18n.T(ctx).AddBook.Summary, "", "textarea", e, v.Summary)
 	<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 		@c.InputAttrs("isbn10", i18n.T(ctx).AddBook.ISBN10, "", "text", e, v.ISBN10, isbn10)
 		@c.InputAttrs("isbn13", i18n.T(ctx).AddBook.ISBN13, "", "text", e, v.ISBN13, numeric)
 		@c.InputAttrs("language", i18n.T(ctx).AddBook.Language, i18n.T(ctx).AddBook.LanguageHint, "text", e, v.Language, code)
-		@c.Input("publisher", i18n.T(ctx).AddBook.Publisher, "", "text", e, v.Publisher)
+		@suggestInput("publisher", i18n.T(ctx).AddBook.Publisher, "", e, v.Publisher, false)
 		@c.InputAttrs("publish_date", i18n.T(ctx).AddBook.PublishDate, i18n.T(ctx).AddBook.DateHint, "text", e, v.PublishDate, code)
 		@c.InputAttrs("page_count", i18n.T(ctx).AddBook.PageCount, "", "number", e, v.PageCount, numeric)
-		@c.Input("series_name", i18n.T(ctx).AddBook.SeriesName, "", "text", e, v.SeriesName)
+		@suggestInput("series_name", i18n.T(ctx).AddBook.SeriesName, "", e, v.SeriesName, false)
 		@c.InputAttrs("series_number", i18n.T(ctx).AddBook.SeriesNumber, "", "number", e, v.SeriesNumber, numeric)
 	</div>
 	if v.Cover != "" {
@@ -223,4 +223,49 @@ templ fields(v BookFormValues, e map[string]string) {
 			}
 		}
 	</div>
+}
+
+// suggestInput is a text field that lists existing names (GET /suggest/name)
+// while typed in; multi fields hold a comma separated list and complete its
+// last name. app.js picks a suggestion (click, or Up/Down + Enter).
+templ suggestInput(name, label, hint string, e map[string]string, value string, multi bool) {
+	{{ list := "suggest-" + name }}
+	<div class="relative" data-suggest>
+		@c.InputHint(name, label, hint, "", "text", e, value, templ.Attributes{
+			"hx-get":            "/suggest/" + name,
+			"hx-trigger":        "input changed delay:200ms",
+			"hx-target":         "#" + list,
+			"hx-swap":           "innerHTML", // not the form's outerHTML
+			"hx-sync":           "this:replace",
+			"autocomplete":      "off",
+			"role":              "combobox",
+			"aria-autocomplete": "list",
+			"aria-controls":     list,
+			"data-multi":        multi,
+		})
+		<div id={ list }></div>
+	</div>
+}
+
+// Suggestions is the list under a suggestInput (empty when nothing matches).
+templ Suggestions(field string, items []model.Suggestion) {
+	if len(items) > 0 {
+		<ul role="listbox" class="bg-background1 border-gray absolute z-40 mt-1 max-h-60 w-full overflow-y-auto rounded-md border p-1 shadow-lg">
+			for _, s := range items {
+				<li>
+					<button
+						type="button"
+						role="option"
+						tabindex="-1"
+						aria-selected="false"
+						data-suggestion={ s.Name }
+						class="hover:bg-background2 aria-selected:bg-background2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded px-3 text-left text-sm focus:outline-none"
+					>
+						<span>{ s.Name }</span>
+						<span class="text-foreground3">{ strconv.FormatInt(s.Books, 10) }</span>
+					</button>
+				</li>
+			}
+		</ul>
+	}
 }

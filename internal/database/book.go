@@ -339,3 +339,47 @@ func (db *DB) UsedCovers(ctx context.Context) ([]string, error) {
 		Where("cover IS NOT NULL").Scan(ctx, &names)
 	return names, err
 }
+
+// suggestSources are the book form fields Suggest knows: the names table and
+// how its rows link to books.
+var suggestSources = map[string]struct{ table, join, book string }{
+	"authors":     {"people", "book_people AS l ON l.person_id = n.id", "l.book_id"},
+	"translators": {"people", "book_people AS l ON l.person_id = n.id", "l.book_id"},
+	"narrators":   {"people", "book_people AS l ON l.person_id = n.id", "l.book_id"},
+	"tags":        {"tags", "book_tags AS l ON l.tag_id = n.id", "l.book_id"},
+	"publisher":   {"publishers", "books AS l ON l.publisher_id = n.id", "l.id"},
+	"series_name": {"series", "books AS l ON l.series_id = n.id", "l.id"},
+}
+
+// ValidSuggestField reports whether Suggest knows the form field.
+func ValidSuggestField(field string) bool {
+	_, ok := suggestSources[field]
+	return ok
+}
+
+// Suggest returns up to limit names for the book form field (see
+// suggestSources) that contain term (case-insensitive) and are used by at
+// least one book, skipping those in exclude. People are suggested whatever
+// their role. Names starting with term come first, then the most used.
+func (db *DB) Suggest(ctx context.Context, field, term string, exclude []string, limit int) ([]model.Suggestion, error) {
+	src, ok := suggestSources[field]
+	if !ok {
+		return nil, fmt.Errorf("unknown suggest field %q", field)
+	}
+	esc := likeEscaper.Replace(term)
+	q := db.NewSelect().
+		TableExpr(src.table+" AS n").
+		Join("JOIN "+src.join).
+		ColumnExpr("n.name").
+		ColumnExpr("COUNT(DISTINCT "+src.book+") AS books").
+		Where(`n.name LIKE ? ESCAPE '\'`, "%"+esc+"%")
+	if len(exclude) > 0 {
+		q = q.Where("n.name NOT IN (?)", bun.In(exclude))
+	}
+	var out []model.Suggestion
+	err := q.Group("n.id").
+		OrderExpr(`n.name LIKE ? ESCAPE '\' DESC, books DESC, n.name COLLATE NOCASE`, esc+"%").
+		Limit(limit).
+		Scan(ctx, &out)
+	return out, err
+}

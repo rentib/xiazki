@@ -442,3 +442,56 @@ func TestListBooksOrder(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestSuggest(t *testing.T) {
+	db, _ := newDB(t)
+	ctx := context.Background()
+	add := func(authors, translators, tags, series string) {
+		must(t, db.InsertBook(ctx, &model.Book{
+			Title: "T", Authors: model.PeopleFromNames(authors), Translators: model.PeopleFromNames(translators),
+			Tags: model.TagsFromNames(tags), SeriesName: series, Publisher: "Wydawnictwo Literackie",
+		}))
+	}
+	add("Ann Smith, Bob Annan", "", "fantasy", "Saga")
+	add("Bob Annan", "Joanna Kowalska", "fantasy, sf", "Saga")
+	add("Zed", "", "", "Annals")
+	// Orphaned names (no books) are never suggested.
+	_, err := db.NewInsert().Model(&model.Person{Name: "Annie Orphan"}).Exec(ctx)
+	must(t, err)
+
+	names := func(field, term string, exclude ...string) []string {
+		t.Helper()
+		got, err := db.Suggest(ctx, field, term, exclude, 8)
+		must(t, err)
+		var out []string
+		for _, s := range got {
+			out = append(out, s.Name)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		field, term string
+		exclude     []string
+		want        []string
+	}{
+		// prefix first, then most used; case-insensitive
+		{"authors", "ann", nil, []string{"Ann Smith", "Bob Annan", "Joanna Kowalska"}},
+		{"authors", "ann", []string{"Ann Smith"}, []string{"Bob Annan", "Joanna Kowalska"}},
+		{"translators", "kow", nil, []string{"Joanna Kowalska"}},
+		{"tags", "a", nil, []string{"fantasy"}},
+		{"series_name", "ann", nil, []string{"Annals"}},
+		{"series_name", "a", nil, []string{"Annals", "Saga"}},
+		{"publisher", "lit", nil, []string{"Wydawnictwo Literackie"}},
+		{"authors", "%", nil, nil}, // LIKE wildcards are literal
+	} {
+		if got := names(tc.field, tc.term, tc.exclude...); !slices.Equal(got, tc.want) {
+			t.Errorf("%s %q %q: got %q, want %q", tc.field, tc.term, tc.exclude, got, tc.want)
+		}
+	}
+	if got, _ := db.Suggest(ctx, "series_name", "saga", nil, 8); len(got) != 1 || got[0].Books != 2 {
+		t.Errorf("series count: %+v", got)
+	}
+	if _, err := db.Suggest(ctx, "title", "x", nil, 8); err == nil {
+		t.Error("unknown field: want error")
+	}
+}

@@ -69,6 +69,31 @@ func (h *Handler) DeleteBook(c *echo.Context, id int64) error {
 
 // ---- add / edit ----
 
+// GetSuggest lists existing names for a book form field while it is typed in.
+// htmx sends the field's whole value: in a comma separated field the last
+// name is completed and the others aren't offered again.
+func (h *Handler) GetSuggest(c *echo.Context) error {
+	field := c.Param("field")
+	if !database.ValidSuggestField(field) {
+		return echo.ErrNotFound
+	}
+	term, exclude := c.QueryParam(field), []string(nil)
+	if field != "publisher" && field != "series_name" {
+		i := strings.LastIndex(term, ",")
+		exclude = model.SplitNames(term[:max(i, 0)])
+		term = term[i+1:]
+	}
+	term = strings.Join(strings.Fields(term), " ")
+	if term == "" {
+		return c.NoContent(http.StatusOK)
+	}
+	s, err := h.db.Suggest(c.Request().Context(), field, term, exclude, 8)
+	if err != nil {
+		return err
+	}
+	return Render(c, add_book.Suggestions(field, s))
+}
+
 func (h *Handler) GetAddBook(c *echo.Context) error {
 	return Render(c, add_book.Show(add_book.Data{Op: add_book.Add}))
 }
