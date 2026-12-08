@@ -33,6 +33,8 @@ var indexes = []string{
 	"CREATE INDEX IF NOT EXISTS book_people_person ON book_people (person_id)",
 	"CREATE INDEX IF NOT EXISTS reviews_book ON reviews (book_id)",
 	"CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id)",
+	"CREATE INDEX IF NOT EXISTS books_series ON books (series_id)",
+	"CREATE INDEX IF NOT EXISTS books_publisher ON books (publisher_id)",
 }
 
 func InitDB(path string) (*DB, error) {

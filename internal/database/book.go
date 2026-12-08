@@ -58,7 +58,7 @@ func (f BookFilter) Apply(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQu
 			like := "%" + likeEscaper.Replace(text) + "%"
 			q = q.WhereGroup(" AND ", func(q *bun.SelectQuery) *bun.SelectQuery {
 				return q.Where(`book.title LIKE ? ESCAPE '\'`, like).
-					WhereOr(`book.series_name LIKE ? ESCAPE '\'`, like).
+					WhereOr(`book.series_id IN (SELECT id FROM series WHERE name LIKE ? ESCAPE '\')`, like).
 					WhereOr("book.isbn10 = ? OR book.isbn13 = ?", text, text).
 					WhereOr(`EXISTS (SELECT 1 FROM book_people AS bp JOIN people AS p ON p.id = bp.person_id
 						WHERE bp.book_id = book.id AND p.name LIKE ? ESCAPE '\')`, like)
@@ -141,6 +141,7 @@ func (db *DB) ListBooks(ctx context.Context, userID uuid.UUID, filter func(*bun.
 	var books []*model.Book
 	q := db.NewSelect().Model(&books).
 		Relation("Credits", creditOrder).Relation("Credits.Person").
+		Relation("SeriesRef").Relation("PublisherRef").
 		Relation("Events", eventOrder(userID)).
 		Relation("ToRead", mine(userID)).
 		Apply(bookOrder(userID))
@@ -151,7 +152,7 @@ func (db *DB) ListBooks(ctx context.Context, userID uuid.UUID, filter func(*bun.
 		return nil, err
 	}
 	for _, b := range books {
-		b.SplitCredits()
+		b.SplitRelations()
 	}
 	return books, nil
 }
@@ -162,6 +163,7 @@ func (db *DB) GetBook(ctx context.Context, id int64, userID uuid.UUID) (*model.B
 	b := &model.Book{ID: id}
 	q := db.NewSelect().Model(b).WherePK().
 		Relation("Credits", creditOrder).Relation("Credits.Person").
+		Relation("SeriesRef").Relation("PublisherRef").
 		Relation("Tags")
 	if userID != uuid.Nil {
 		q = q.Relation("Events", eventOrder(userID)).Relation("ToRead", mine(userID))
@@ -169,7 +171,7 @@ func (db *DB) GetBook(ctx context.Context, id int64, userID uuid.UUID) (*model.B
 	if err := q.Scan(ctx); err != nil {
 		return nil, err
 	}
-	b.SplitCredits()
+	b.SplitRelations()
 	return b, nil
 }
 
@@ -213,7 +215,7 @@ func (db *DB) GetBookIDByTitleAuthors(ctx context.Context, title string, authors
 	}
 	want := key(authors)
 	for _, b := range books {
-		b.SplitCredits()
+		b.SplitRelations()
 		got := make([]string, len(b.Authors))
 		for i, p := range b.Authors {
 			got[i] = p.Name
@@ -227,6 +229,9 @@ func (db *DB) GetBookIDByTitleAuthors(ctx context.Context, title string, authors
 
 func (db *DB) InsertBook(ctx context.Context, book *model.Book) error {
 	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := saveRefs(ctx, tx, book); err != nil {
+			return err
+		}
 		if _, err := tx.NewInsert().Model(book).Exec(ctx); err != nil {
 			return conflict(err)
 		}
@@ -237,6 +242,9 @@ func (db *DB) InsertBook(ctx context.Context, book *model.Book) error {
 // UpdateBook replaces a book's fields, people and tags.
 func (db *DB) UpdateBook(ctx context.Context, book *model.Book) error {
 	return db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		if err := saveRefs(ctx, tx, book); err != nil {
+			return err
+		}
 		book.UpdatedAt = time.Now()
 		res, err := tx.NewUpdate().Model(book).WherePK().ExcludeColumn("created_at").Exec(ctx)
 		if err != nil {
@@ -249,7 +257,29 @@ func (db *DB) UpdateBook(ctx context.Context, book *model.Book) error {
 	})
 }
 
-// saveRelations replaces the book's credits and tags with those on book.
+// saveRefs builds the book's relations (JoinRelations) and finds or creates
+// its series and publisher, setting SeriesID/PublisherID (0, stored as NULL,
+// when there is none).
+func saveRefs(ctx context.Context, tx bun.Tx, book *model.Book) error {
+	book.JoinRelations()
+	book.SeriesID, book.PublisherID = 0, 0
+	if s := book.SeriesRef; s != nil {
+		if err := upsertByName(ctx, tx, s); err != nil {
+			return fmt.Errorf("series %q: %w", s.Name, err)
+		}
+		book.SeriesID = s.ID
+	}
+	if p := book.PublisherRef; p != nil {
+		if err := upsertByName(ctx, tx, p); err != nil {
+			return fmt.Errorf("publisher %q: %w", p.Name, err)
+		}
+		book.PublisherID = p.ID
+	}
+	return nil
+}
+
+// saveRelations replaces the book's credits (built by saveRefs) and tags with
+// those on book.
 func saveRelations(ctx context.Context, tx bun.Tx, book *model.Book) error {
 	for _, m := range []any{(*model.Credit)(nil), (*model.BookTag)(nil)} {
 		if _, err := tx.NewDelete().Model(m).Where("book_id = ?", book.ID).Exec(ctx); err != nil {
@@ -257,8 +287,8 @@ func saveRelations(ctx context.Context, tx bun.Tx, book *model.Book) error {
 		}
 	}
 
-	book.JoinCredits()
 	for _, c := range book.Credits {
+		c.BookID = book.ID
 		if err := upsertByName(ctx, tx, c.Person); err != nil {
 			return fmt.Errorf("person %q: %w", c.Person.Name, err)
 		}

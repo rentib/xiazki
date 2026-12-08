@@ -58,6 +58,8 @@ func TestBookLifecycle(t *testing.T) {
 		Authors:     model.PeopleFromNames("Luke Smith, Jane Doe"),
 		Translators: model.PeopleFromNames("Jane Doe"),
 		Tags:        model.TagsFromNames("x, y"),
+		Publisher:   "Pub",
+		SeriesName:  "Saga",
 	}
 	must(t, db.InsertBook(ctx, b))
 
@@ -66,6 +68,10 @@ func TestBookLifecycle(t *testing.T) {
 	if model.Names(got.Authors) != "Luke Smith, Jane Doe" || model.Names(got.Translators) != "Jane Doe" || len(got.Tags) != 2 {
 		t.Fatalf("unexpected relations: %q %q %d", model.Names(got.Authors), model.Names(got.Translators), len(got.Tags))
 	}
+	if got.Publisher != "Pub" || got.SeriesName != "Saga" || got.PublisherID == 0 || got.SeriesID == 0 {
+		t.Fatalf("unexpected refs: %q %q %d %d", got.Publisher, got.SeriesName, got.PublisherID, got.SeriesID)
+	}
+	seriesID := got.SeriesID
 
 	// duplicate ISBN is a conflict
 	dup := &model.Book{Title: "B", ISBN13: "9780306406157", Authors: model.PeopleFromNames("X")}
@@ -77,13 +83,17 @@ func TestBookLifecycle(t *testing.T) {
 	upd := &model.Book{ID: b.ID, Title: "A2", Authors: model.PeopleFromNames("Luke Smith, Smith Luke")}
 	must(t, db.UpdateBook(ctx, upd))
 	got, _ = db.GetBook(ctx, b.ID, uid)
-	if got.Title != "A2" || model.Names(got.Authors) != "Luke Smith, Smith Luke" || len(got.Tags) != 0 || got.ISBN13 != "" {
+	if got.Title != "A2" || model.Names(got.Authors) != "Luke Smith, Smith Luke" || len(got.Tags) != 0 || got.ISBN13 != "" ||
+		got.Publisher != "" || got.SeriesName != "" || got.PublisherID != 0 || got.SeriesID != 0 {
 		t.Fatalf("update failed: %+v", got)
 	}
 
-	// people are deduplicated by exact name
-	b2 := &model.Book{Title: "C", Authors: model.PeopleFromNames("Luke Smith")}
+	// people and series are deduplicated by exact name
+	b2 := &model.Book{Title: "C", Authors: model.PeopleFromNames("Luke Smith"), SeriesName: "Saga"}
 	must(t, db.InsertBook(ctx, b2))
+	if b2.SeriesID != seriesID {
+		t.Fatalf("series id %d, want existing %d", b2.SeriesID, seriesID)
+	}
 	_, books, err := db.GetPerson(ctx, got.Authors[0].ID, uid)
 	must(t, err)
 	if len(books) != 2 {
@@ -234,6 +244,9 @@ func TestBookFilter(t *testing.T) {
 	ctx := context.Background()
 	add := func(title, authors, isbn13, tags string) int64 {
 		b := &model.Book{Title: title, Authors: model.PeopleFromNames(authors), ISBN13: isbn13, Tags: model.TagsFromNames(tags)}
+		if title == "Dune" {
+			b.SeriesName = "Dune Chronicles"
+		}
 		must(t, db.InsertBook(ctx, b))
 		return b.ID
 	}
@@ -273,6 +286,7 @@ func TestBookFilter(t *testing.T) {
 		{BookFilter{Query: "dune"}, []string{"Dune"}},                     // title, case-insensitive
 		{BookFilter{Query: "herbert"}, []string{"Dune"}},                  // author
 		{BookFilter{Query: "9780441013593"}, []string{"Dune"}},            // ISBN
+		{BookFilter{Query: "chronicles"}, []string{"Dune"}},               // series
 		{BookFilter{Query: "100%"}, []string{"100% Pure"}},                // % is literal
 		{BookFilter{Query: "jane"}, []string{"100% Pure", "Reading One"}}, // shared author
 		{BookFilter{Query: "  "}, []string{"100 Years", "100% Pure", "Dropped One", "Dune", "Reading One"}},

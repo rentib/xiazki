@@ -12,12 +12,14 @@ import (
 
 // SchemaVersion must be bumped whenever any model below changes. A database
 // with a different version is refused at startup (there are no migrations).
-const SchemaVersion = 8
+const SchemaVersion = 9
 
 // Models lists every table, in creation order (referenced tables first).
 var Models = []any{
 	(*User)(nil),
 	(*Session)(nil),
+	(*Series)(nil),
+	(*Publisher)(nil),
 	(*Book)(nil),
 	(*Person)(nil),
 	(*Credit)(nil),
@@ -106,25 +108,30 @@ type Book struct {
 	ISBN10       string `bun:"isbn10,nullzero,unique"`
 	ISBN13       string `bun:"isbn13,nullzero,unique"`
 	Language     string `bun:"language,nullzero"`
-	Publisher    string `bun:"publisher,nullzero"`
+	PublisherID  int64  `bun:"publisher_id,nullzero"`
 	PublishDate  string `bun:"publish_date,nullzero"` // YYYY, YYYY-MM or YYYY-MM-DD
 	PageCount    int64  `bun:"page_count,nullzero"`
-	SeriesName   string `bun:"series_name,nullzero"`
+	SeriesID     int64  `bun:"series_id,nullzero"`
 	SeriesNumber int64  `bun:"series_number,nullzero"`
 	Cover        string `bun:"cover,nullzero"` // file name in the cover store
 	CoverURL     string `bun:"-"`              // remote cover, set by fetchers for autofill
 	Timestamps
 
-	Credits []*Credit `bun:"rel:has-many,join:id=book_id"`
-	Tags    []*Tag    `bun:"m2m:book_tags,join:Book=Tag"`
-	Events  []*Event  `bun:"rel:has-many,join:id=book_id"`
-	ToRead  []*ToRead `bun:"rel:has-many,join:id=book_id"`
-	Reviews []*Review `bun:"rel:has-many,join:id=book_id"`
+	SeriesRef    *Series    `bun:"rel:belongs-to,join:series_id=id,on_delete:SET NULL"`
+	PublisherRef *Publisher `bun:"rel:belongs-to,join:publisher_id=id,on_delete:SET NULL"`
+	Credits      []*Credit  `bun:"rel:has-many,join:id=book_id"`
+	Tags         []*Tag     `bun:"m2m:book_tags,join:Book=Tag"`
+	Events       []*Event   `bun:"rel:has-many,join:id=book_id"`
+	ToRead       []*ToRead  `bun:"rel:has-many,join:id=book_id"`
+	Reviews      []*Review  `bun:"rel:has-many,join:id=book_id"`
 
-	// Filled from Credits by SplitCredits; turned into Credits by JoinCredits.
+	// Filled from Credits and the refs by SplitRelations; turned back into
+	// them by JoinRelations.
 	Authors     []*Person `bun:"-"`
 	Translators []*Person `bun:"-"`
 	Narrators   []*Person `bun:"-"`
+	Publisher   string    `bun:"-"`
+	SeriesName  string    `bun:"-"`
 }
 
 func (b *Book) roles() map[CreditRole]*[]*Person {
@@ -135,8 +142,15 @@ func (b *Book) roles() map[CreditRole]*[]*Person {
 	}
 }
 
-// SplitCredits fills Authors/Translators/Narrators from loaded Credits.
-func (b *Book) SplitCredits() {
+// SplitRelations fills Authors/Translators/Narrators from loaded Credits and
+// Publisher/SeriesName from loaded refs.
+func (b *Book) SplitRelations() {
+	if b.PublisherRef != nil {
+		b.Publisher = b.PublisherRef.Name
+	}
+	if b.SeriesRef != nil {
+		b.SeriesName = b.SeriesRef.Name
+	}
 	roles := b.roles()
 	for _, c := range b.Credits {
 		if dst, ok := roles[c.Role]; ok && c.Person != nil {
@@ -145,8 +159,16 @@ func (b *Book) SplitCredits() {
 	}
 }
 
-// JoinCredits builds Credits from Authors/Translators/Narrators.
-func (b *Book) JoinCredits() {
+// JoinRelations builds Credits from Authors/Translators/Narrators and the
+// refs from Publisher/SeriesName (nil when empty). IDs are set on save.
+func (b *Book) JoinRelations() {
+	b.PublisherRef, b.SeriesRef = nil, nil
+	if b.Publisher != "" {
+		b.PublisherRef = &Publisher{Name: b.Publisher}
+	}
+	if b.SeriesName != "" {
+		b.SeriesRef = &Series{Name: b.SeriesName}
+	}
 	b.Credits = nil
 	for role, people := range b.roles() {
 		for i, p := range *people {
@@ -169,7 +191,7 @@ func (b *Book) CoverSrc() string {
 	return "/covers/" + b.Cover
 }
 
-// ---- people & tags ----
+// ---- people, tags, series & publishers ----
 
 type CreditRole string
 
@@ -210,6 +232,22 @@ func (*Credit) ForeignKeys() []string {
 
 type Tag struct {
 	bun.BaseModel `bun:"table:tags"`
+
+	ID   int64  `bun:"id,pk,autoincrement"`
+	Name string `bun:"name,notnull,unique"`
+	Timestamps
+}
+
+type Series struct {
+	bun.BaseModel `bun:"table:series"`
+
+	ID   int64  `bun:"id,pk,autoincrement"`
+	Name string `bun:"name,notnull,unique"`
+	Timestamps
+}
+
+type Publisher struct {
+	bun.BaseModel `bun:"table:publishers"`
 
 	ID   int64  `bun:"id,pk,autoincrement"`
 	Name string `bun:"name,notnull,unique"`
