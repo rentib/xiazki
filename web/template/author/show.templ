@@ -7,13 +7,13 @@ import (
 )
 
 type Data struct {
-	Person *model.Person
-	Books  []*model.Book
+	Name  string
+	Books []*model.Book
 }
 
 templ Show(data Data) {
-	@layout.Base(data.Person.Name) {
-		<h1 class="mb-6 text-center text-3xl font-bold">{ data.Person.Name }</h1>
+	@layout.Base(data.Name) {
+		<h1 class="mb-6 text-center text-3xl font-bold">{ data.Name }</h1>
 		@c.BookList(data.Books)
 	}
 }

@@ -48,7 +48,16 @@ func (h *Handler) GetPerson(c *echo.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	return Render(c, author.Show(author.Data{Person: p, Books: b}))
+	return Render(c, author.Show(author.Data{Name: p.Name, Books: b}))
+}
+
+func (h *Handler) GetPublisher(c *echo.Context, id int64) error {
+	ctx, user := c.Request().Context(), currentUser(c)
+	p, b, err := h.db.GetPublisher(ctx, id, user.ID)
+	if err != nil {
+		return err
+	}
+	return Render(c, author.Show(author.Data{Name: p.Name, Books: b}))
 }
 
 func (h *Handler) GetBook(c *echo.Context, id int64) error {

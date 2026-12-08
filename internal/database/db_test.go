@@ -72,6 +72,11 @@ func TestBookLifecycle(t *testing.T) {
 		t.Fatalf("unexpected refs: %q %q %d %d", got.Publisher, got.SeriesName, got.PublisherID, got.SeriesID)
 	}
 	seriesID := got.SeriesID
+	pub, books, err := db.GetPublisher(ctx, got.PublisherID, uid)
+	must(t, err)
+	if pub.Name != "Pub" || len(books) != 1 || books[0].ID != b.ID {
+		t.Fatalf("publisher %q has %d books, want Pub with 1", pub.Name, len(books))
+	}
 
 	// duplicate ISBN is a conflict
 	dup := &model.Book{Title: "B", ISBN13: "9780306406157", Authors: model.PeopleFromNames("X")}
@@ -94,7 +99,7 @@ func TestBookLifecycle(t *testing.T) {
 	if b2.SeriesID != seriesID {
 		t.Fatalf("series id %d, want existing %d", b2.SeriesID, seriesID)
 	}
-	_, books, err := db.GetPerson(ctx, got.Authors[0].ID, uid)
+	_, books, err = db.GetPerson(ctx, got.Authors[0].ID, uid)
 	must(t, err)
 	if len(books) != 2 {
 		t.Fatalf("person has %d books, want 2", len(books))

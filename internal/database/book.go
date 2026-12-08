@@ -332,6 +332,18 @@ func (db *DB) GetPerson(ctx context.Context, id int64, userID uuid.UUID) (*model
 	return p, books, err
 }
 
+// GetPublisher loads a publisher with its books.
+func (db *DB) GetPublisher(ctx context.Context, id int64, userID uuid.UUID) (*model.Publisher, []*model.Book, error) {
+	p := &model.Publisher{ID: id}
+	if err := db.NewSelect().Model(p).WherePK().Scan(ctx); err != nil {
+		return nil, nil, err
+	}
+	books, err := db.ListBooks(ctx, userID, func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.Where("book.publisher_id = ?", id)
+	})
+	return p, books, err
+}
+
 // UsedCovers lists the cover files referenced by any book.
 func (db *DB) UsedCovers(ctx context.Context) ([]string, error) {
 	var names []string

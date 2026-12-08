@@ -162,6 +162,7 @@ func main() {
 	e.GET("/book/:id/edit", withID(h.GetBookEdit), auth)
 	e.GET("/add_book", h.GetAddBook, auth)
 	e.GET("/person/:id", withID(h.GetPerson), auth)
+	e.GET("/publisher/:id", withID(h.GetPublisher), auth)
 	e.GET("/profile", h.GetProfile, auth)
 	e.GET("/admin", h.GetAdmin, auth, admin)
 	e.GET("/covers/:name", h.GetCover, auth)
