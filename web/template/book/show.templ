@@ -135,7 +135,7 @@ templ names(title string, people []*model.Person) {
 		<div>
 			@c.Heading(title)
 			for _, p := range people {
-				<p class="text-foreground2">{ p.Name }</p>
+				<p><a href={ templ.SafeURL(c.U("/person/", p.ID)) } class="text-foreground2 hover:underline">{ p.Name }</a></p>
 			}
 		</div>
 	}
