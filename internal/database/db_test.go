@@ -448,6 +448,33 @@ func TestListBooksOrder(t *testing.T) {
 	}
 }
 
+func TestGetSeries(t *testing.T) {
+	db, uid := newDB(t)
+	ctx := context.Background()
+	var seriesID int64
+	for _, b := range []*model.Book{
+		{Title: "a unnumbered", SeriesName: "Saga"},
+		{Title: "b second", SeriesName: "Saga", SeriesNumber: 2},
+		{Title: "c first", SeriesName: "Saga", SeriesNumber: 1},
+		{Title: "d other", SeriesName: "Other"},
+	} {
+		must(t, db.InsertBook(ctx, b))
+		if b.SeriesName == "Saga" {
+			seriesID = b.SeriesID
+		}
+	}
+	s, books, err := db.GetSeries(ctx, seriesID, uid)
+	must(t, err)
+	var got []string
+	for _, b := range books {
+		got = append(got, b.Title)
+	}
+	want := []string{"c first", "b second", "a unnumbered"}
+	if s.Name != "Saga" || !slices.Equal(got, want) {
+		t.Errorf("series %q: got %q, want %q", s.Name, got, want)
+	}
+}
+
 func TestSuggest(t *testing.T) {
 	db, _ := newDB(t)
 	ctx := context.Background()

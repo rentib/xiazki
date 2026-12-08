@@ -60,6 +60,15 @@ func (h *Handler) GetPublisher(c *echo.Context, id int64) error {
 	return Render(c, author.Show(author.Data{Name: p.Name, Books: b}))
 }
 
+func (h *Handler) GetSeries(c *echo.Context, id int64) error {
+	ctx, user := c.Request().Context(), currentUser(c)
+	s, b, err := h.db.GetSeries(ctx, id, user.ID)
+	if err != nil {
+		return err
+	}
+	return Render(c, author.Show(author.Data{Name: s.Name, Books: b}))
+}
+
 func (h *Handler) GetBook(c *echo.Context, id int64) error {
 	b, err := h.db.GetBook(c.Request().Context(), id, currentUser(c).ID)
 	if err != nil {

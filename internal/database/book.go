@@ -136,18 +136,18 @@ func bookOrder(userID uuid.UUID) func(*bun.SelectQuery) *bun.SelectQuery {
 }
 
 // ListBooks returns books with people and the user's events, in bookOrder. filter may narrow the query
-// (e.g. to one person's books); it may be nil.
+// (e.g. to one person's books) or sort it ahead of bookOrder; it may be nil.
 func (db *DB) ListBooks(ctx context.Context, userID uuid.UUID, filter func(*bun.SelectQuery) *bun.SelectQuery) ([]*model.Book, error) {
 	var books []*model.Book
 	q := db.NewSelect().Model(&books).
 		Relation("Credits", creditOrder).Relation("Credits.Person").
 		Relation("SeriesRef").Relation("PublisherRef").
 		Relation("Events", eventOrder(userID)).
-		Relation("ToRead", mine(userID)).
-		Apply(bookOrder(userID))
+		Relation("ToRead", mine(userID))
 	if filter != nil {
 		q = q.Apply(filter)
 	}
+	q = q.Apply(bookOrder(userID))
 	if err := q.Scan(ctx); err != nil {
 		return nil, err
 	}
@@ -342,6 +342,20 @@ func (db *DB) GetPublisher(ctx context.Context, id int64, userID uuid.UUID) (*mo
 		return q.Where("book.publisher_id = ?", id)
 	})
 	return p, books, err
+}
+
+// GetSeries loads a series with its books, in series number order (unnumbered
+// last).
+func (db *DB) GetSeries(ctx context.Context, id int64, userID uuid.UUID) (*model.Series, []*model.Book, error) {
+	s := &model.Series{ID: id}
+	if err := db.NewSelect().Model(s).WherePK().Scan(ctx); err != nil {
+		return nil, nil, err
+	}
+	books, err := db.ListBooks(ctx, userID, func(q *bun.SelectQuery) *bun.SelectQuery {
+		return q.Where("book.series_id = ?", id).
+			OrderExpr("book.series_number IS NULL, book.series_number")
+	})
+	return s, books, err
 }
 
 // UsedCovers lists the cover files referenced by any book.

@@ -51,7 +51,16 @@ templ Show(data Data) {
 				@meta(i18n.T(ctx).Book.ISBN, cmp.Or(b.ISBN13, b.ISBN10))
 				@meta(i18n.T(ctx).Book.Pages, num(b.PageCount))
 				@meta(i18n.T(ctx).Book.Published, c.PublishDate(ctx, b))
-				@meta(i18n.T(ctx).Book.Series, series(b))
+				if b.SeriesRef != nil {
+					@row(i18n.T(ctx).Book.Series) {
+						<a href={ templ.SafeURL(c.U("/series/", b.SeriesRef.ID)) } class="inline-block hover:opacity-80">
+							@c.Pill(b.SeriesName)
+						</a>
+						if n := num(b.SeriesNumber); n != "" {
+							<span class="ml-0.5">#{ n }</span>
+						}
+					}
+				}
 				@meta(i18n.T(ctx).Book.Language, b.Language)
 			</dl>
 			<div id="review-section" class="rounded-lg border p-6 [grid-area:rating]" hx-get={ c.U("/book/", b.ID, "/stats") } hx-trigger="load">
@@ -111,13 +120,6 @@ func num(n int64) string {
 		return ""
 	}
 	return strconv.FormatInt(n, 10)
-}
-
-func series(b *model.Book) string {
-	if n := num(b.SeriesNumber); n != "" && b.SeriesName != "" {
-		return b.SeriesName + " (#" + n + ")"
-	}
-	return b.SeriesName
 }
 
 templ row(name string) {
