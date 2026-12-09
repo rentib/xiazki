@@ -31,6 +31,13 @@
     toast(e.detail.value, e.detail.kind ?? "ok"),
   );
 
+  // htmx focuses a swapped-in [autofocus] field with the caret at the start;
+  // move it to the end so the value can be extended or trimmed.
+  document.addEventListener("htmx:afterSettle", (e) => {
+    const input = e.detail.elt.querySelector('input[type="text"][autofocus]');
+    if (input) input.setSelectionRange(input.value.length, input.value.length);
+  });
+
   // Modals: click on the backdrop, [data-close-modal], or Escape.
   // [data-toggle=id] toggles an element; clicking elsewhere hides it again.
   document.addEventListener("click", (e) => {

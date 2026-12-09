@@ -28,6 +28,7 @@ type Messages struct {
 	Import     Import
 	Admin      Admin
 	Reviews    Reviews
+	Rename     Rename
 }
 
 type Layout struct {
@@ -345,4 +346,21 @@ type Reviews struct {
 	ReviewLabel  string
 	Submit       string
 	OtherReviews string
+}
+
+// Rename is renaming a person, publisher or series from its page.
+type Rename struct {
+	Hint     string // rename button title
+	Title    string
+	Name     string
+	Save     string
+	Required string // error for an empty name
+	// The confirmation asked when another entry has the new name: renaming
+	// merges the two for good. The body is the name (in italics) followed by
+	// ConfirmExists, then ConfirmMerge and ConfirmFinal on lines of their own.
+	ConfirmTitle  string
+	ConfirmExists string
+	ConfirmMerge  string
+	ConfirmFinal  string
+	ConfirmAction string
 }

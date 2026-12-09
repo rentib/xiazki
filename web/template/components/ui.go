@@ -39,6 +39,7 @@ var solid = map[string]string{
 	"green":  "bg-green text-background hover:bg-green-light focus:ring-green-light",
 	"gray":   "bg-gray text-background hover:bg-gray-light focus:ring-gray-light",
 	"yellow": "bg-yellow text-background hover:bg-yellow-light focus:ring-yellow-light",
+	"red":    "bg-red text-background hover:opacity-80 focus:ring-red-light",
 }
 
 var outline = map[string]string{

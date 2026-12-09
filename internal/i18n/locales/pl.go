@@ -370,4 +370,16 @@ var pl = Messages{
 		Submit:       "Wyślij opinię",
 		OtherReviews: "Pozostałe opinie",
 	},
+	Rename: Rename{
+		Hint:          "Zmień nazwę",
+		Title:         "Zmień nazwę",
+		Name:          "Nazwa",
+		Save:          "Zapisz",
+		Required:      "Nazwa nie może być pusta",
+		ConfirmTitle:  "Na pewno?",
+		ConfirmExists: "już istnieje.",
+		ConfirmMerge:  "Zmiana nazwy połączy obie pozycje.",
+		ConfirmFinal:  "Tej operacji nie można cofnąć.",
+		ConfirmAction: "Zmień nazwę",
+	},
 }

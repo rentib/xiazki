@@ -1,19 +1,74 @@
 package author
 
 import (
+	"xiazki/internal/database"
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	c "xiazki/web/template/components"
 	"xiazki/web/template/layout"
 )
 
+// Data is the page of a person, publisher or series: its name and books.
 type Data struct {
-	Name  string
-	Books []*model.Book
+	Name      string
+	RenameURL string // GET opens the rename modal, PUT renames
+	Books     []*model.Book
 }
 
 templ Show(data Data) {
 	@layout.Base(data.Name) {
-		<h1 class="mb-6 text-center text-3xl font-bold">{ data.Name }</h1>
+		<div class="mb-6 flex items-center justify-center gap-3">
+			<h1 class="text-center text-3xl font-bold">{ data.Name }</h1>
+			<button class={ c.Outline("green") + " px-2" } title={ i18n.T(ctx).Rename.Hint } aria-label={ i18n.T(ctx).Rename.Hint } hx-get={ data.RenameURL } hx-target="#modal">
+				@c.IconPencil()
+			</button>
+		</div>
 		@c.BookList(data.Books)
+	}
+}
+
+// RenameData is the rename modal. With Taken set it asks to confirm a rename
+// to a name another entry has, which combines the two.
+type RenameData struct {
+	URL   string
+	Name  string
+	Taken *database.NameTakenError
+}
+
+templ RenameModal(data RenameData) {
+	if data.Taken != nil {
+		@confirmRename(data)
+	} else {
+		@c.Modal() {
+			// wide enough for long names: ModalCard is as narrow as its input
+			<div class="bg-popover text-popover-foreground w-[calc(100vw-1rem)] max-w-2xl rounded-lg p-6 shadow-lg sm:w-[calc(100vw-4rem)]">
+				<h2 class="mb-4 text-xl font-bold">{ i18n.T(ctx).Rename.Title }</h2>
+				<form class="flex flex-col gap-6" hx-put={ data.URL } hx-target="#modal">
+					@c.InputAttrs("name", i18n.T(ctx).Rename.Name, "", "text", nil, data.Name, templ.Attributes{"required": true, "autofocus": true})
+					@c.ModalActions(i18n.T(ctx).Rename.Save)
+				</form>
+			</div>
+		}
+	}
+}
+
+// confirmRename asks before combining with the entry that has the name. Cancel
+// has the focus, so a reflexive Enter changes nothing.
+templ confirmRename(data RenameData) {
+	@c.Modal() {
+		<form class="bg-popover text-popover-foreground w-full max-w-md rounded-lg p-6 text-center shadow-lg" role="alertdialog" aria-labelledby="rename-title" aria-describedby="rename-body" hx-put={ data.URL } hx-target="#modal">
+			<h2 id="rename-title" class="mb-4 text-xl font-bold">{ i18n.T(ctx).Rename.ConfirmTitle }</h2>
+			<div id="rename-body" class="text-foreground2 mb-6">
+				<p><em class="text-foreground">{ data.Name }</em> { i18n.T(ctx).Rename.ConfirmExists }</p>
+				<p>{ i18n.T(ctx).Rename.ConfirmMerge }</p>
+				<p class="text-foreground font-semibold">{ i18n.T(ctx).Rename.ConfirmFinal }</p>
+			</div>
+			<input type="hidden" name="name" value={ data.Name }/>
+			<input type="hidden" name="confirmed" value={ data.Name }/>
+			<div class="flex justify-center gap-2">
+				<button type="button" class={ c.Btn("gray") } data-close-modal autofocus>{ i18n.T(ctx).Components.Cancel }</button>
+				<button type="submit" class={ c.Btn("red") }>{ i18n.T(ctx).Rename.ConfirmAction }</button>
+			</div>
+		</form>
 	}
 }

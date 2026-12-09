@@ -321,4 +321,16 @@ var en = Messages{
 		Submit:       "Submit Review",
 		OtherReviews: "Other Reviews",
 	},
+	Rename: Rename{
+		Hint:          "Rename",
+		Title:         "Rename",
+		Name:          "Name",
+		Save:          "Save",
+		Required:      "The name can't be empty",
+		ConfirmTitle:  "Are you sure?",
+		ConfirmExists: "already exists.",
+		ConfirmMerge:  "Renaming will merge the two.",
+		ConfirmFinal:  "This can't be undone.",
+		ConfirmAction: "Rename",
+	},
 }

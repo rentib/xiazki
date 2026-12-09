@@ -12,6 +12,7 @@ import (
 
 	"xiazki/internal/covers"
 	"xiazki/internal/database"
+	"xiazki/internal/i18n"
 	"xiazki/internal/model"
 	"xiazki/web/template/add_book"
 	"xiazki/web/template/author"
@@ -48,7 +49,7 @@ func (h *Handler) GetPerson(c *echo.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	return Render(c, author.Show(author.Data{Name: p.Name, Books: b}))
+	return Render(c, author.Show(author.Data{Name: p.Name, RenameURL: Person.renameURL(id), Books: b}))
 }
 
 func (h *Handler) GetPublisher(c *echo.Context, id int64) error {
@@ -57,7 +58,7 @@ func (h *Handler) GetPublisher(c *echo.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	return Render(c, author.Show(author.Data{Name: p.Name, Books: b}))
+	return Render(c, author.Show(author.Data{Name: p.Name, RenameURL: Publisher.renameURL(id), Books: b}))
 }
 
 func (h *Handler) GetSeries(c *echo.Context, id int64) error {
@@ -66,7 +67,56 @@ func (h *Handler) GetSeries(c *echo.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	return Render(c, author.Show(author.Data{Name: s.Name, Books: b}))
+	return Render(c, author.Show(author.Data{Name: s.Name, RenameURL: Series.renameURL(id), Books: b}))
+}
+
+// ---- rename ----
+
+// Named is a kind of named entry with its own page: a person, publisher or
+// series.
+type Named struct {
+	kind database.NameKind
+	path string // the page's URL without the id
+}
+
+var (
+	Person    = Named{database.PersonNames, "/person/"}
+	Publisher = Named{database.PublisherNames, "/publisher/"}
+	Series    = Named{database.SeriesNames, "/series/"}
+)
+
+func (n Named) url(id int64) string       { return n.path + strconv.FormatInt(id, 10) }
+func (n Named) renameURL(id int64) string { return n.url(id) + "/rename" }
+
+// GetRename opens the modal renaming an entry of kind n.
+func (h *Handler) GetRename(n Named) func(*echo.Context, int64) error {
+	return func(c *echo.Context, id int64) error {
+		name, err := h.db.EntryName(c.Request().Context(), n.kind, id)
+		if err != nil {
+			return err
+		}
+		return Render(c, author.RenameModal(author.RenameData{URL: n.renameURL(id), Name: name}))
+	}
+}
+
+// PutRename renames an entry of kind n. A name another entry has combines the
+// two, which the user must confirm first: only a request whose confirmed field
+// repeats the name does it, else the modal asks.
+func (h *Handler) PutRename(n Named) func(*echo.Context, int64) error {
+	return func(c *echo.Context, id int64) error {
+		ctx := c.Request().Context()
+		name := strings.Join(strings.Fields(c.FormValue("name")), " ")
+		if name == "" {
+			return echo.NewHTTPError(http.StatusUnprocessableEntity, i18n.T(ctx).Rename.Required)
+		}
+		newID, err := h.db.Rename(ctx, n.kind, id, name, c.FormValue("confirmed") == name)
+		if taken := (*database.NameTakenError)(nil); errors.As(err, &taken) {
+			return Render(c, author.RenameModal(author.RenameData{URL: n.renameURL(id), Name: name, Taken: taken}))
+		} else if err != nil {
+			return err
+		}
+		return HxRedirect(c, n.url(newID))
+	}
 }
 
 func (h *Handler) GetBook(c *echo.Context, id int64) error {

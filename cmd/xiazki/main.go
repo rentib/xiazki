@@ -179,6 +179,10 @@ func main() {
 	e.PUT("/book/:id/edit", withID(h.PutBookEdit), auth, hx, upload)
 	e.DELETE("/book/:id", withID(h.DeleteBook), auth, hx, admin)
 	e.GET("/book/:id/stats", withID(h.GetBookStats), auth, hx)
+	for path, n := range map[string]handler.Named{"/person": handler.Person, "/publisher": handler.Publisher, "/series": handler.Series} {
+		e.GET(path+"/:id/rename", withID(h.GetRename(n)), auth, hx)
+		e.PUT(path+"/:id/rename", withID(h.PutRename(n)), auth, hx)
+	}
 	e.POST("/book/:id/rate", withID(h.PostBookRate), auth, hx)
 	e.POST("/book/:id/review", withID(h.PostBookReview), auth, hx)
 	e.GET("/book/:id/add_event", withID(h.GetBookAddEvent), auth, hx)
