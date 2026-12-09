@@ -527,3 +527,80 @@ func TestSuggest(t *testing.T) {
 		t.Error("unknown field: want error")
 	}
 }
+
+func TestRename(t *testing.T) {
+	db, uid := newDB(t)
+	ctx := context.Background()
+	a := &model.Book{Title: "A", Authors: model.PeopleFromNames("Tolkien, J.R.R. Tolkien"), Publisher: "Unwin", SeriesName: "LotR"}
+	b := &model.Book{Title: "B", Authors: model.PeopleFromNames("J. R. R. Tolkien"), Publisher: "Allen", SeriesName: "Lord of the Rings"}
+	must(t, db.InsertBook(ctx, a))
+	must(t, db.InsertBook(ctx, b))
+	a, _ = db.GetBook(ctx, a.ID, uid)
+	b, _ = db.GetBook(ctx, b.ID, uid)
+	tolkien, jrr, spaced := a.Authors[0].ID, a.Authors[1].ID, b.Authors[0].ID
+
+	// a free name just renames
+	id, err := db.Rename(ctx, PersonNames, tolkien, "John Tolkien", false)
+	must(t, err)
+	if name, _ := db.EntryName(ctx, PersonNames, tolkien); id != tolkien || name != "John Tolkien" {
+		t.Fatalf("rename: id %d name %q", id, name)
+	}
+
+	// a taken name needs combine; nothing changes without it
+	var taken *NameTakenError
+	_, err = db.Rename(ctx, PersonNames, spaced, "J.R.R. Tolkien", false)
+	if !errors.As(err, &taken) || taken.Books != 1 || taken.OwnBooks != 1 {
+		t.Fatalf("want NameTakenError{1, 1}, got %v %+v", err, taken)
+	}
+	if name, _ := db.EntryName(ctx, PersonNames, spaced); name != "J. R. R. Tolkien" {
+		t.Fatalf("changed without combine: %q", name)
+	}
+
+	// combining people moves credits, dropping one the target already has
+	id, err = db.Rename(ctx, PersonNames, spaced, "J.R.R. Tolkien", true)
+	must(t, err)
+	if id != jrr {
+		t.Fatalf("combined into %d, want %d", id, jrr)
+	}
+	if _, err := db.EntryName(ctx, PersonNames, spaced); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("old person still there: %v", err)
+	}
+	_, books, err := db.GetPerson(ctx, jrr, uid)
+	must(t, err)
+	if len(books) != 2 {
+		t.Fatalf("combined person has %d books, want 2", len(books))
+	}
+	_, err = db.Rename(ctx, PersonNames, tolkien, "J.R.R. Tolkien", true)
+	must(t, err)
+	got, _ := db.GetBook(ctx, a.ID, uid)
+	if model.Names(got.Authors) != "J.R.R. Tolkien" {
+		t.Fatalf("authors after combining co-authors: %q", model.Names(got.Authors))
+	}
+
+	// publishers and series move their books
+	for _, c := range []struct {
+		k        NameKind
+		from, to int64
+		name     string
+	}{
+		{PublisherNames, b.PublisherID, a.PublisherID, "Unwin"},
+		{SeriesNames, b.SeriesID, a.SeriesID, "LotR"},
+	} {
+		id, err := db.Rename(ctx, c.k, c.from, c.name, true)
+		must(t, err)
+		if id != c.to {
+			t.Fatalf("%s: combined into %d, want %d", c.k.table, id, c.to)
+		}
+		if _, err := db.EntryName(ctx, c.k, c.from); !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("%s: old entry still there: %v", c.k.table, err)
+		}
+	}
+	got, _ = db.GetBook(ctx, b.ID, uid)
+	if got.Publisher != "Unwin" || got.SeriesName != "LotR" {
+		t.Fatalf("book refs after combining: %q %q", got.Publisher, got.SeriesName)
+	}
+
+	if _, err := db.Rename(ctx, SeriesNames, 999, "x", false); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("missing entry: %v", err)
+	}
+}

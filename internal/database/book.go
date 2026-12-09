@@ -358,6 +358,90 @@ func (db *DB) GetSeries(ctx context.Context, id int64, userID uuid.UUID) (*model
 	return s, books, err
 }
 
+// NameKind is a kind of named entry that books refer to: a person, publisher
+// or series.
+type NameKind struct {
+	table string
+	books string // selects the distinct ids of the books referring to entry ?
+	move  string // makes references to entry ? (2nd arg) point at entry ? (1st)
+}
+
+var (
+	PersonNames = NameKind{"people",
+		"SELECT DISTINCT book_id FROM book_people WHERE person_id = ?",
+		// a credit the target already has stays behind and is dropped
+		// with the old person (ON DELETE CASCADE)
+		"UPDATE OR IGNORE book_people SET person_id = ? WHERE person_id = ?"}
+	PublisherNames = NameKind{"publishers",
+		"SELECT id FROM books WHERE publisher_id = ?",
+		"UPDATE books SET publisher_id = ? WHERE publisher_id = ?"}
+	SeriesNames = NameKind{"series",
+		"SELECT id FROM books WHERE series_id = ?",
+		"UPDATE books SET series_id = ? WHERE series_id = ?"}
+)
+
+// NameTakenError is returned by Rename when the new name belongs to another
+// entry and combining with it wasn't confirmed.
+type NameTakenError struct {
+	Books    int // books referring to the entry that has the name
+	OwnBooks int // books referring to the renamed entry
+}
+
+func (e *NameTakenError) Error() string { return "name taken" }
+
+// EntryName returns the name of entry id.
+func (db *DB) EntryName(ctx context.Context, k NameKind, id int64) (string, error) {
+	var name string
+	err := db.NewSelect().Table(k.table).Column("name").Where("id = ?", id).Scan(ctx, &name)
+	return name, err
+}
+
+// Rename renames entry id and returns its id. If another entry already has
+// the name, Rename returns a *NameTakenError unless combine is set; then the
+// entry's books move to the other entry, it is deleted, and the other entry's
+// id is returned.
+func (db *DB) Rename(ctx context.Context, k NameKind, id int64, name string, combine bool) (int64, error) {
+	err := db.RunInTx(ctx, nil, func(ctx context.Context, tx bun.Tx) error {
+		var ids []int64
+		if err := tx.NewSelect().Table(k.table).Column("id").Where("id = ?", id).Scan(ctx, &ids); err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			return sql.ErrNoRows
+		}
+		ids = nil
+		if err := tx.NewSelect().Table(k.table).Column("id").Where("name = ? AND id <> ?", name, id).Scan(ctx, &ids); err != nil {
+			return err
+		}
+		if len(ids) == 0 {
+			_, err := tx.NewUpdate().Table(k.table).Set("name = ?", name).Set("updated_at = ?", time.Now()).
+				Where("id = ?", id).Exec(ctx)
+			return err
+		}
+		other := ids[0]
+		if !combine {
+			e := &NameTakenError{}
+			count := "SELECT COUNT(*) FROM (" + k.books + ")"
+			if err := tx.NewRaw(count, other).Scan(ctx, &e.Books); err != nil {
+				return err
+			}
+			if err := tx.NewRaw(count, id).Scan(ctx, &e.OwnBooks); err != nil {
+				return err
+			}
+			return e
+		}
+		if _, err := tx.NewRaw(k.move, other, id).Exec(ctx); err != nil {
+			return err
+		}
+		if _, err := tx.NewDelete().Table(k.table).Where("id = ?", id).Exec(ctx); err != nil {
+			return err
+		}
+		id = other
+		return nil
+	})
+	return id, err
+}
+
 // UsedCovers lists the cover files referenced by any book.
 func (db *DB) UsedCovers(ctx context.Context) ([]string, error) {
 	var names []string
