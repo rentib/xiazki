@@ -222,6 +222,7 @@ type Auth struct {
 type Profile struct {
 	Title      string
 	Joined     func(date string) string
+	Stats      string // link to the reading stats page
 	Admin      string
 	SignOut    string
 	Appearance string

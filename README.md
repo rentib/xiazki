@@ -31,6 +31,7 @@ features, but at least it deals with the aforementioned problems :-).
   - [x] per-user language setting
   - [ ] localized numbers (`7.5` → `7,5`)
 - [x] searching by tag (`tag:fiction`, `tag:"science fiction"`)
+- [x] reading stats: books and pages read per day, month or year (Profile → Reading stats)
 - [ ] tag suggestions while typing a `tag:` term in the search box
 - [ ] deleting your own review (now it can only be edited)
 - [ ] documentation

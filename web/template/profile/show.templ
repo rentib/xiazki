@@ -85,7 +85,8 @@ templ Show(data Data) {
 					<h3 class="font-medium">{ data.User.Username }</h3>
 					<p class="text-foreground3 text-sm">{ i18n.T(ctx).Profile.Joined(i18n.T(ctx).Date(data.User.CreatedAt)) }</p>
 				</div>
-				<div class="flex gap-2">
+				<div class="flex flex-wrap gap-2">
+					<a href="/stats" class={ c.Outline("blue") + " flex min-h-11 items-center" }>{ i18n.T(ctx).Profile.Stats }</a>
 					if data.User.IsAdmin() {
 						<a href="/admin" class={ c.Outline("blue") + " flex min-h-11 items-center" }>{ i18n.T(ctx).Profile.Admin }</a>
 					}

@@ -250,6 +250,7 @@ var pl = Messages{
 	Profile: Profile{
 		Title:      "Profil",
 		Joined:     func(date string) string { return "Dołączono " + date },
+		Stats:      "Statystyki czytania",
 		Admin:      "Admin",
 		SignOut:    "Wyloguj",
 		Appearance: "Wygląd",

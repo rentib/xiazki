@@ -203,6 +203,7 @@ var en = Messages{
 	Profile: Profile{
 		Title:      "Profile",
 		Joined:     func(date string) string { return "Joined " + date },
+		Stats:      "Reading stats",
 		Admin:      "Admin",
 		SignOut:    "Sign out",
 		Appearance: "Appearance",
