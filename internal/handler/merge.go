@@ -2,6 +2,7 @@ package handler
 
 import (
 	"cmp"
+	"strings"
 
 	"xiazki/internal/model"
 	"xiazki/internal/utils"
@@ -27,7 +28,8 @@ func editionKey(b *model.Book) string {
 // mergeBooks combines answers for one edition, sorted most trusted first:
 // every field comes from the most trusted answer that has it, except that the
 // most precise publish date agreeing in year with the most trusted one wins,
-// and page counts under minPageCount lose to real ones.
+// page counts under minPageCount lose to real ones, and a missing series
+// number comes from a less trusted answer naming the same series.
 func mergeBooks(answers []*model.Book) *model.Book {
 	m := *answers[0]
 	date := ""
@@ -41,6 +43,8 @@ func mergeBooks(answers []*model.Book) *model.Book {
 		m.CoverURL = cmp.Or(m.CoverURL, b.CoverURL)
 		if m.SeriesName == "" && b.SeriesName != "" {
 			m.SeriesName, m.SeriesNumber = b.SeriesName, b.SeriesNumber
+		} else if m.SeriesNumber == 0 && b.SeriesName != "" && strings.EqualFold(m.SeriesName, b.SeriesName) {
+			m.SeriesNumber = b.SeriesNumber
 		}
 		m.Authors = orSlice(m.Authors, b.Authors)
 		m.Translators = orSlice(m.Translators, b.Translators)
