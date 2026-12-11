@@ -1,0 +1,100 @@
+package stats
+
+import (
+	"time"
+
+	"xiazki/internal/charts"
+	"xiazki/internal/i18n"
+	c "xiazki/web/template/components"
+	"xiazki/web/template/layout"
+)
+
+// Preset is a shortcut to a common period.
+type Preset struct {
+	Label  string
+	URL    string
+	Active bool
+}
+
+// Data is the reading stats for the period From..To (inclusive).
+type Data struct {
+	From, To time.Time
+	Presets  []Preset
+
+	Books   int64
+	Pages   int64
+	NoPages int64 // books without a page count
+
+	// The chart: one label and one value per bucket of the time axis.
+	Labels   []string
+	BooksPer []int64
+	PagesPer []int64
+}
+
+templ Show(data Data) {
+	@layout.Base(i18n.T(ctx).Stats.Title) {
+		<div class="mx-auto w-full max-w-4xl space-y-6 p-4">
+			<h1 class="text-center text-3xl font-bold">{ i18n.T(ctx).Stats.Title }</h1>
+			<div id="stats" class="space-y-6">
+				@Section(data)
+			</div>
+		</div>
+	}
+}
+
+// Section is the period picker and the stats; changing the period swaps it.
+templ Section(data Data) {
+	{{ t := i18n.T(ctx).Stats }}
+	<form class={ c.Card + " flex flex-wrap items-end justify-between gap-4" } hx-get="/stats" hx-target="#stats" hx-push-url="true" hx-trigger="change">
+		<div class="flex flex-wrap gap-2">
+			for _, p := range data.Presets {
+				<a
+					href={ templ.SafeURL(p.URL) }
+					hx-get={ p.URL }
+					hx-target="#stats"
+					hx-push-url="true"
+					class={ presetClass(p.Active) }
+					if p.Active {
+						aria-current="true"
+					}
+				>{ p.Label }</a>
+			}
+		</div>
+		<div class="flex gap-3">
+			<label class="text-foreground3 text-sm">
+				{ t.From }
+				<input type="date" name="from" value={ data.From.Format(time.DateOnly) } class={ c.Field + " text-foreground mt-1 h-11" } required/>
+			</label>
+			<label class="text-foreground3 text-sm">
+				{ t.To }
+				<input type="date" name="to" value={ data.To.Format(time.DateOnly) } class={ c.Field + " text-foreground mt-1 h-11" } required/>
+			</label>
+		</div>
+	</form>
+	<div class={ c.Card }>
+		if data.Books == 0 {
+			<p class="text-foreground3 py-12 text-center text-lg">{ t.Empty }</p>
+		} else {
+			<div class="mb-4 text-center">
+				<p class="text-2xl font-bold">
+					{ t.BooksRead(data.Books) }
+					<span class="text-foreground4 mx-2">·</span>
+					{ t.PagesRead(data.Pages) }
+				</p>
+				if data.NoPages > 0 {
+					<p class="text-foreground3 mt-1 text-sm">{ t.NoPages(data.NoPages) }</p>
+				}
+			</div>
+			@charts.ToComponent(charts.ReadingBar(data.Labels,
+				charts.ReadingSeries{Name: t.Books, Values: data.BooksPer},
+				charts.ReadingSeries{Name: t.Pages, Values: data.PagesPer}))
+		}
+	</div>
+}
+
+func presetClass(active bool) string {
+	if active {
+		return c.Btn("blue") + " flex min-h-11 items-center"
+	}
+	return c.Outline("gray") + " flex min-h-11 items-center"
+}

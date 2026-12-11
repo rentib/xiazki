@@ -29,6 +29,7 @@ type Messages struct {
 	Admin      Admin
 	Reviews    Reviews
 	Rename     Rename
+	Stats      Stats
 }
 
 type Layout struct {
@@ -369,4 +370,26 @@ type Rename struct {
 	ConfirmMerge  string
 	ConfirmFinal  string
 	ConfirmAction string
+}
+
+// Stats is the reading stats page.
+type Stats struct {
+	Title     string
+	ThisMonth string
+	ThisYear  string
+	AllTime   string
+	From      string
+	To        string
+
+	Books     string // chart series and axis name
+	Pages     string // chart series and axis name
+	BooksRead func(n int64) string
+	PagesRead func(n int64) string
+	NoPages   func(n int64) string // finished books without a page count
+	Empty     string               // no finished books in the period
+
+	// Time axis labels. withMonth/withYear is set on the first label and
+	// where the month or year changes.
+	DayLabel   func(t time.Time, withMonth bool) string
+	MonthLabel func(t time.Time, withYear bool) string
 }

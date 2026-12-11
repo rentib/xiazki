@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// plMonthShort abbreviates the months, as on calendars.
+var plMonthShort = [12]string{"sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"}
+
 var plMonth = [12]struct {
 	nominative string
 	genitive   string
@@ -385,5 +388,38 @@ var pl = Messages{
 		ConfirmMerge:  "Zmiana nazwy połączy obie pozycje.",
 		ConfirmFinal:  "Tej operacji nie można cofnąć.",
 		ConfirmAction: "Zmień nazwę",
+	},
+	Stats: Stats{
+		Title:     "Statystyki czytania",
+		ThisMonth: "Ten miesiąc",
+		ThisYear:  "Ten rok",
+		AllTime:   "Od początku",
+		From:      "Od",
+		To:        "Do",
+		Books:     "Książki",
+		Pages:     "Strony",
+		BooksRead: func(n int64) string {
+			return strconv.FormatInt(n, 10) + " " + plPlural(n, "książka", "książki", "książek")
+		},
+		PagesRead: func(n int64) string {
+			return strconv.FormatInt(n, 10) + " " + plPlural(n, "strona", "strony", "stron")
+		},
+		NoPages: func(n int64) string {
+			return plPlural(n, "1 książka nie ma", strconv.FormatInt(n, 10)+" książki nie mają", strconv.FormatInt(n, 10)+" książek nie ma") +
+				" liczby stron"
+		},
+		Empty: "Brak przeczytanych książek w tym okresie.",
+		DayLabel: func(t time.Time, withMonth bool) string {
+			if withMonth {
+				return strconv.Itoa(t.Day()) + " " + plMonthShort[t.Month()-1]
+			}
+			return strconv.Itoa(t.Day())
+		},
+		MonthLabel: func(t time.Time, withYear bool) string {
+			if withYear {
+				return plMonthShort[t.Month()-1] + " " + strconv.Itoa(t.Year())
+			}
+			return plMonthShort[t.Month()-1]
+		},
 	},
 }

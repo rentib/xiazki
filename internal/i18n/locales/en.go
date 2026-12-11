@@ -337,4 +337,45 @@ var en = Messages{
 		ConfirmFinal:  "This can't be undone.",
 		ConfirmAction: "Rename",
 	},
+	Stats: Stats{
+		Title:     "Reading stats",
+		ThisMonth: "This month",
+		ThisYear:  "This year",
+		AllTime:   "All time",
+		From:      "From",
+		To:        "To",
+		Books:     "Books",
+		Pages:     "Pages",
+		BooksRead: func(n int64) string {
+			if n == 1 {
+				return "1 book"
+			}
+			return strconv.FormatInt(n, 10) + " books"
+		},
+		PagesRead: func(n int64) string {
+			if n == 1 {
+				return "1 page"
+			}
+			return strconv.FormatInt(n, 10) + " pages"
+		},
+		NoPages: func(n int64) string {
+			if n == 1 {
+				return "1 book has no page count"
+			}
+			return strconv.FormatInt(n, 10) + " books have no page count"
+		},
+		Empty: "No finished books in this period.",
+		DayLabel: func(t time.Time, withMonth bool) string {
+			if withMonth {
+				return t.Format("Jan 2")
+			}
+			return t.Format("2")
+		},
+		MonthLabel: func(t time.Time, withYear bool) string {
+			if withYear {
+				return t.Format("Jan 2006")
+			}
+			return t.Format("Jan")
+		},
+	},
 }
