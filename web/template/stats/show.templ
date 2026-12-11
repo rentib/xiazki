@@ -25,8 +25,10 @@ type Data struct {
 	Pages   int64
 	NoPages int64 // books without a page count
 
-	// The chart: one label and one value per bucket of the time axis.
+	// The chart: one short axis label, one full hover title and one value
+	// per bucket of the time axis.
 	Labels   []string
+	Titles   []string
 	BooksPer []int64
 	PagesPer []int64
 }
@@ -85,7 +87,7 @@ templ Section(data Data) {
 					<p class="text-foreground3 mt-1 text-sm">{ t.NoPages(data.NoPages) }</p>
 				}
 			</div>
-			@charts.ToComponent(charts.ReadingBar(data.Labels,
+			@charts.ToComponent(charts.ReadingBar(data.Labels, data.Titles,
 				charts.ReadingSeries{Name: t.Books, Values: data.BooksPer},
 				charts.ReadingSeries{Name: t.Pages, Values: data.PagesPer}))
 		}

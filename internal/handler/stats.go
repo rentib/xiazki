@@ -17,7 +17,8 @@ import (
 // gets just the section to swap.
 func (h *Handler) GetStats(c *echo.Context) error {
 	ctx, user := c.Request().Context(), currentUser(c)
-	t := i18n.T(ctx).Stats
+	msgs := i18n.T(ctx)
+	t := msgs.Stats
 
 	y, m, d := time.Now().Date()
 	today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
@@ -79,16 +80,15 @@ func (h *Handler) GetStats(c *echo.Context) error {
 	data.Presets = append(data.Presets, statspage.Preset{Label: t.AllTime, URL: "/stats?range=all", Active: all})
 
 	for i, b := range buckets {
-		var label string
+		label, title := strconv.Itoa(b.Start.Year()), strconv.Itoa(b.Start.Year())
 		switch grain {
 		case stats.Day:
-			label = t.DayLabel(b.Start, i == 0 || b.Start.Day() == 1)
+			label, title = t.DayLabel(b.Start, i == 0 || b.Start.Day() == 1), msgs.Date(b.Start)
 		case stats.Month:
-			label = t.MonthLabel(b.Start, i == 0 || b.Start.Month() == time.January)
-		default:
-			label = strconv.Itoa(b.Start.Year())
+			label, title = t.MonthLabel(b.Start, i == 0 || b.Start.Month() == time.January), msgs.Month(b.Start)
 		}
 		data.Labels = append(data.Labels, label)
+		data.Titles = append(data.Titles, title)
 		data.BooksPer = append(data.BooksPer, b.Books)
 		data.PagesPer = append(data.PagesPer, b.Pages)
 	}
