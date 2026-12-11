@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"xiazki/internal/model"
+	"xiazki/internal/stats"
 
 	"github.com/google/uuid"
 	"github.com/uptrace/bun"
@@ -152,4 +154,37 @@ func (db *DB) DeleteEvent(ctx context.Context, id int64, userID uuid.UUID) error
 		return sql.ErrNoRows
 	}
 	return nil
+}
+
+// FinishedReads lists the user's finished books with a finish date in
+// from..to (calendar days, inclusive), with each book's page count (0 when
+// unknown).
+func (db *DB) FinishedReads(ctx context.Context, userID uuid.UUID, from, to time.Time) ([]stats.Read, error) {
+	var reads []stats.Read
+	err := db.NewSelect().
+		TableExpr("events AS e").
+		Join("JOIN books AS b ON b.id = e.book_id").
+		ColumnExpr("e.date AS date").
+		ColumnExpr("COALESCE(b.page_count, 0) AS pages").
+		Where("e.user_id = ? AND e.type = ?", userID, model.EventFinished).
+		Where("date(e.date) BETWEEN ? AND ?", from.Format(time.DateOnly), to.Format(time.DateOnly)).
+		OrderExpr("e.date").
+		Scan(ctx, &reads)
+	return reads, err
+}
+
+// FirstFinish is the date of the user's earliest finished book, zero if none.
+func (db *DB) FirstFinish(ctx context.Context, userID uuid.UUID) (time.Time, error) {
+	var first time.Time
+	err := db.NewSelect().
+		Model((*model.Event)(nil)).
+		Column("date").
+		Where("user_id = ? AND type = ?", userID, model.EventFinished).
+		Order("date").
+		Limit(1).
+		Scan(ctx, &first)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	return first, err
 }

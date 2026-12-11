@@ -628,3 +628,53 @@ func TestRename(t *testing.T) {
 		t.Fatalf("missing entry: %v", err)
 	}
 }
+
+func TestFinishedReads(t *testing.T) {
+	db, uid := newDB(t)
+	other := newUser(t, db, "other")
+	ctx := context.Background()
+	day := func(s string) time.Time {
+		d, err := time.Parse(time.DateOnly, s)
+		must(t, err)
+		return d
+	}
+
+	first, err := db.FirstFinish(ctx, uid)
+	must(t, err)
+	if !first.IsZero() {
+		t.Fatalf("FirstFinish with no events = %v", first)
+	}
+
+	a := &model.Book{Title: "A", PageCount: 300}
+	b := &model.Book{Title: "B"} // no page count
+	c := &model.Book{Title: "C", PageCount: 100}
+	for _, bk := range []*model.Book{a, b, c} {
+		must(t, db.InsertBook(ctx, bk))
+	}
+	events := []*model.Event{
+		{UserID: uid, BookID: a.ID, Type: model.EventFinished, Date: day("2026-03-31").Add(22 * time.Hour)},
+		{UserID: uid, BookID: b.ID, Type: model.EventFinished, Date: day("2025-12-01")},
+		{UserID: uid, BookID: c.ID, Type: model.EventDropped, Date: day("2026-02-01")},
+		{UserID: other, BookID: c.ID, Type: model.EventFinished, Date: day("2026-02-01")},
+	}
+	for _, e := range events {
+		must(t, db.InsertEvent(ctx, e))
+	}
+
+	reads, err := db.FinishedReads(ctx, uid, day("2026-01-01"), day("2026-03-31"))
+	must(t, err)
+	if len(reads) != 1 || reads[0].Pages != 300 {
+		t.Fatalf("2026 Q1 reads = %+v", reads)
+	}
+	reads, err = db.FinishedReads(ctx, uid, day("2025-01-01"), day("2026-12-31"))
+	must(t, err)
+	if len(reads) != 2 || reads[0].Pages != 0 || !reads[0].Date.Equal(day("2025-12-01")) {
+		t.Fatalf("all reads = %+v", reads)
+	}
+
+	first, err = db.FirstFinish(ctx, uid)
+	must(t, err)
+	if !first.Equal(day("2025-12-01")) {
+		t.Fatalf("FirstFinish = %v", first)
+	}
+}
