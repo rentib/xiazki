@@ -319,6 +319,10 @@ var en = Messages{
 		ReviewHint:   "Write your review here...",
 		ReviewLabel:  "Your review",
 		Submit:       "Submit Review",
+		Delete:       "Delete Review",
+		ConfirmTitle: "Delete your review?",
+		ConfirmBody:  "Your rating and review of this book will be removed.",
+		ConfirmFinal: "This can't be undone.",
 		OtherReviews: "Other Reviews",
 	},
 	Rename: Rename{

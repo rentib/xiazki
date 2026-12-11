@@ -335,16 +335,22 @@ type Admin struct {
 
 // Reviews is a book's reviews page.
 type Reviews struct {
-	Title        string
-	CoverOf      func(title string) string // cover alt text
-	NoRatings    string
-	Ratings      func(n int64) string
-	YourReview   string
-	YourRating   string // rating picker label
-	OutOf10      func(n int) string
-	ReviewHint   string // placeholder
-	ReviewLabel  string
-	Submit       string
+	Title       string
+	CoverOf     func(title string) string // cover alt text
+	NoRatings   string
+	Ratings     func(n int64) string
+	YourReview  string
+	YourRating  string // rating picker label
+	OutOf10     func(n int) string
+	ReviewHint  string // placeholder
+	ReviewLabel string
+	Submit      string
+	Delete      string // also the confirmation's action
+	// The confirmation asked before deleting: the book's title (in italics),
+	// then ConfirmBody and ConfirmFinal on lines of their own.
+	ConfirmTitle string
+	ConfirmBody  string
+	ConfirmFinal string
 	OtherReviews string
 }
 

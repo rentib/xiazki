@@ -185,6 +185,8 @@ func main() {
 	}
 	e.POST("/book/:id/rate", withID(h.PostBookRate), auth, hx)
 	e.POST("/book/:id/review", withID(h.PostBookReview), auth, hx)
+	e.GET("/book/:id/review/delete", withID(h.GetBookReviewDelete), auth, hx)
+	e.DELETE("/book/:id/review", withID(h.DeleteBookReview), auth, hx)
 	e.GET("/book/:id/add_event", withID(h.GetBookAddEvent), auth, hx)
 	e.POST("/book/:id/add_event", withID(h.PostBookAddEvent), auth, hx)
 	e.DELETE("/event/:id", withID(h.DeleteEvent), auth, hx)

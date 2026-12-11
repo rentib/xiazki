@@ -368,6 +368,10 @@ var pl = Messages{
 		ReviewHint:   "Napisz tu swoją opinię…",
 		ReviewLabel:  "Twoja opinia",
 		Submit:       "Wyślij opinię",
+		Delete:       "Usuń opinię",
+		ConfirmTitle: "Usunąć opinię?",
+		ConfirmBody:  "Twoja ocena i opinia o tej książce zostaną usunięte.",
+		ConfirmFinal: "Tej operacji nie można cofnąć.",
 		OtherReviews: "Pozostałe opinie",
 	},
 	Rename: Rename{

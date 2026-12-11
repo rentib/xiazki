@@ -316,6 +316,22 @@ func (h *Handler) PostBookReview(c *echo.Context, id int64) error {
 	return HxRedirect(c, bookURL(id)+"/reviews")
 }
 
+// GetBookReviewDelete opens the modal confirming the review's deletion.
+func (h *Handler) GetBookReviewDelete(c *echo.Context, id int64) error {
+	b, err := h.db.GetBook(c.Request().Context(), id, currentUser(c).ID)
+	if err != nil {
+		return err
+	}
+	return Render(c, reviews.ConfirmDelete(b))
+}
+
+func (h *Handler) DeleteBookReview(c *echo.Context, id int64) error {
+	if err := h.db.DeleteReview(c.Request().Context(), currentUser(c).ID, id); err != nil {
+		return err
+	}
+	return HxRedirect(c, bookURL(id)+"/reviews")
+}
+
 // ---- events ----
 
 func (h *Handler) GetBookAddEvent(c *echo.Context, id int64) error {

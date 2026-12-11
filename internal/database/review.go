@@ -37,6 +37,14 @@ func (db *DB) FillReview(ctx context.Context, r *model.Review) error {
 	return err
 }
 
+// DeleteReview removes the user's rating and opinion of a book, if any.
+func (db *DB) DeleteReview(ctx context.Context, userID uuid.UUID, bookID int64) error {
+	_, err := db.NewDelete().Model((*model.Review)(nil)).
+		Where("user_id = ? AND book_id = ?", userID, bookID).
+		Exec(ctx)
+	return err
+}
+
 // GetReviews returns the user's own review (zero value if none) and everyone
 // else's, newest first.
 func (db *DB) GetReviews(ctx context.Context, bookID int64, userID uuid.UUID) (*model.Review, []*model.Review, error) {

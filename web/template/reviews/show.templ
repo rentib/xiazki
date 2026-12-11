@@ -80,7 +80,10 @@ templ UserReview(r *model.Review) {
 				}
 			</fieldset>
 			<textarea id="form-field-opinion" name="opinion" rows="5" placeholder={ i18n.T(ctx).Reviews.ReviewHint } aria-label={ i18n.T(ctx).Reviews.ReviewLabel } class={ c.Field }>{ r.Opinion }</textarea>
-			<div class="flex justify-end">
+			<div class="flex flex-col-reverse justify-end gap-2 sm:flex-row">
+				if r.Rating != 0 || r.Opinion != "" {
+					<button type="button" class={ c.Outline("red") + " min-h-11 w-full sm:w-auto" } hx-get={ c.U("/book/", r.BookID, "/review/delete") } hx-target="#modal">{ i18n.T(ctx).Reviews.Delete }</button>
+				}
 				<button type="submit" class={ c.Btn("blue") + " min-h-11 w-full sm:w-auto" }>{ i18n.T(ctx).Reviews.Submit }</button>
 			</div>
 		</form>
@@ -110,5 +113,24 @@ templ OtherReviews(reviews []*model.Review) {
 				}
 			</div>
 		</section>
+	}
+}
+
+// ConfirmDelete asks before deleting the user's review of the book. Cancel has
+// the focus, so a reflexive Enter changes nothing.
+templ ConfirmDelete(b *model.Book) {
+	@c.Modal() {
+		<form class="bg-popover text-popover-foreground w-full max-w-md rounded-lg p-6 text-center shadow-lg" role="alertdialog" aria-labelledby="delete-review-title" aria-describedby="delete-review-body" hx-delete={ c.U("/book/", b.ID, "/review") }>
+			<h2 id="delete-review-title" class="mb-4 text-xl font-bold">{ i18n.T(ctx).Reviews.ConfirmTitle }</h2>
+			<div id="delete-review-body" class="text-foreground2 mb-6">
+				<p><em class="text-foreground">{ b.Title }</em></p>
+				<p>{ i18n.T(ctx).Reviews.ConfirmBody }</p>
+				<p class="text-foreground font-semibold">{ i18n.T(ctx).Reviews.ConfirmFinal }</p>
+			</div>
+			<div class="flex justify-center gap-2">
+				<button type="button" class={ c.Btn("gray") } data-close-modal autofocus>{ i18n.T(ctx).Components.Cancel }</button>
+				<button type="submit" class={ c.Btn("red") }>{ i18n.T(ctx).Reviews.Delete }</button>
+			</div>
+		</form>
 	}
 }

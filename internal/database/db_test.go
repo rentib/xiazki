@@ -196,6 +196,30 @@ func newUser(t *testing.T, db *DB, name string) uuid.UUID {
 	return u.ID
 }
 
+func TestDeleteReview(t *testing.T) {
+	db, uid := newDB(t)
+	other := newUser(t, db, "other")
+	ctx := context.Background()
+	b := &model.Book{Title: "A"}
+	must(t, db.InsertBook(ctx, b))
+	must(t, db.UpsertReview(ctx, &model.Review{UserID: uid, BookID: b.ID, Rating: 8, Opinion: "good"}, true))
+	must(t, db.UpsertReview(ctx, &model.Review{UserID: other, BookID: b.ID, Rating: 4, Opinion: "meh"}, true))
+
+	must(t, db.DeleteReview(ctx, uid, b.ID))
+	stats, err := db.ReviewStats(ctx, b.ID, uid)
+	must(t, err)
+	if stats.UserRating != 0 || stats.RatingsCount != 1 || stats.OpinionsCount != 1 ||
+		stats.RatingsSpread["8"] != 0 || stats.RatingsSpread["4"] != 1 {
+		t.Fatalf("unexpected stats: %+v", stats)
+	}
+	own, others, err := db.GetReviews(ctx, b.ID, uid)
+	must(t, err)
+	if own.Rating != 0 || own.Opinion != "" || len(others) != 1 {
+		t.Fatalf("own %+v, %d others", own, len(others))
+	}
+	must(t, db.DeleteReview(ctx, uid, b.ID)) // nothing left to delete
+}
+
 func TestToRead(t *testing.T) {
 	db, uid := newDB(t)
 	other := newUser(t, db, "other")
