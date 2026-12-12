@@ -57,7 +57,7 @@ type Config struct {
 	CoversDir         string // where cover images are stored
 	GoogleBooksAPIKey string
 	HardcoverAPIKey   string // Hardcover is skipped when empty
-	SecureCookies     bool   // set Secure on cookies (HTTPS)
+	Prod              bool   // production: cookies are Secure (HTTPS only)
 	OpenRegistration  bool   // anyone may register; otherwise only the first user
 	// SSO login; nil when not configured. When set, it replaces passwords
 	// and the provider's groups decide who may sign in, and as what.
@@ -98,6 +98,15 @@ func NewHandler(db *database.DB, cfg Config) (*Handler, error) {
 	h.sweepCovers(context.Background())
 	return h, nil
 }
+
+// Config returns the configuration the handler was built with.
+func (h *Handler) Config() Config { return h.cfg }
+
+// Prod reports whether the app runs in production mode.
+func (h *Handler) Prod() bool { return h.cfg.Prod }
+
+// SSO reports whether OIDC login replaces passwords.
+func (h *Handler) SSO() bool { return h.cfg.OIDC != nil }
 
 // Render renders a component with the CSRF token available to templates.
 func Render(c *echo.Context, component templ.Component) error {

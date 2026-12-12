@@ -22,7 +22,7 @@ func (h *Handler) setOIDCFlowCookie(c *echo.Context, flow string, maxAge int) {
 		Path:     "/auth/oidc",
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   h.cfg.SecureCookies,
+		Secure:   h.Prod(),
 		SameSite: http.SameSiteLaxMode, // must survive the provider's redirect back
 	})
 }

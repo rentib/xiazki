@@ -15,7 +15,7 @@ func (h *Handler) renderUsers(c *echo.Context, full bool, data admin.Data) error
 	if err != nil {
 		return err
 	}
-	data.Users, data.Me, data.SSO = users, currentUser(c), h.cfg.OIDC != nil
+	data.Users, data.Me, data.SSO = users, currentUser(c), h.SSO()
 	if full {
 		return Render(c, admin.Show(data))
 	}

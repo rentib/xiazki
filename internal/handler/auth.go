@@ -39,7 +39,7 @@ func (h *Handler) setSessionCookie(c *echo.Context, token string, maxAge int) {
 		Path:     "/",
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   h.cfg.SecureCookies,
+		Secure:   h.Prod(),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
@@ -141,7 +141,7 @@ func (h *Handler) GetLogin(c *echo.Context) error {
 	if currentUser(c) != nil {
 		return c.Redirect(http.StatusSeeOther, "/books")
 	}
-	if h.cfg.OIDC != nil {
+	if h.SSO() {
 		return Render(c, auth.Show(auth.Data{Op: auth.Login, OIDC: true}))
 	}
 	// Nobody can sign in before the first account exists.
@@ -250,7 +250,7 @@ func (h *Handler) PostLogout(c *echo.Context) error {
 }
 
 func (h *Handler) GetProfile(c *echo.Context) error {
-	return Render(c, profile.Show(profile.Data{User: currentUser(c), SSO: h.cfg.OIDC != nil}))
+	return Render(c, profile.Show(profile.Data{User: currentUser(c), SSO: h.SSO()}))
 }
 
 func (h *Handler) PostUserChangePassword(c *echo.Context) error {
