@@ -67,6 +67,8 @@ func (b BookFormValues) Validate(ctx context.Context) map[string]string {
 	return errors
 }
 
+func ISBNTaken(ctx context.Context) string { return i18n.T(ctx).AddBook.ISBNTaken }
+
 var publishDateRe = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
 
 func (b BookFormValues) ToBook() *model.Book {

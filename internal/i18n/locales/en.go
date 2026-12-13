@@ -139,6 +139,7 @@ var en = Messages{
 		BadISBN13:       "Invalid ISBN-13",
 		BadCover:        "Invalid cover",
 		BadCoverURL:     "Must be an http(s) URL",
+		ISBNTaken:       "A book with this ISBN already exists",
 	},
 
 	Autofill: Autofill{

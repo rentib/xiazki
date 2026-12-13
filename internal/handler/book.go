@@ -212,7 +212,7 @@ func (h *Handler) saveBook(c *echo.Context, op add_book.Operation, id int64) err
 		if !errors.Is(err, database.ErrConflict) {
 			return err
 		}
-		data.Errors["isbn13"] = "A book with this ISBN already exists"
+		data.Errors["isbn13"] = add_book.ISBNTaken(c.Request().Context())
 	}
 	return Render(c, add_book.Form(data))
 }

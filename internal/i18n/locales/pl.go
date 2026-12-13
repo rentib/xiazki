@@ -186,6 +186,7 @@ var pl = Messages{
 		BadISBN13:       "Nieprawidłowy ISBN-13",
 		BadCover:        "Nieprawidłowa okładka",
 		BadCoverURL:     "Musi to być adres http(s)",
+		ISBNTaken:       "Książka o tym numerze ISBN już istnieje",
 	},
 
 	Autofill: Autofill{
