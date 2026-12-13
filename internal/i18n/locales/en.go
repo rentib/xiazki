@@ -140,6 +140,10 @@ var en = Messages{
 		BadCover:        "Invalid cover",
 		BadCoverURL:     "Must be an http(s) URL",
 		ISBNTaken:       "A book with this ISBN already exists",
+
+		CoverNotImage:       "Not a JPEG, PNG, WebP or GIF image",
+		CoverTooLarge:       "Image is larger than 10 MB",
+		CoverDownloadFailed: "Couldn't download the cover",
 	},
 
 	Autofill: Autofill{

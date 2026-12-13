@@ -156,6 +156,10 @@ type AddBook struct {
 	BadCover        string
 	BadCoverURL     string
 	ISBNTaken       string
+
+	CoverNotImage       string
+	CoverTooLarge       string
+	CoverDownloadFailed string
 }
 
 // Autofill is the autofill search modal and its list of matches.

@@ -189,8 +189,8 @@ func (h *Handler) saveBook(c *echo.Context, op add_book.Operation, id int64) err
 	data := add_book.Data{Op: op, BookID: id, Errors: v.Validate(c.Request().Context())}
 	if len(data.Errors) == 0 {
 		if field, err := h.resolveCover(c, &v); err != nil {
-			msg := err.Error()
-			data.Errors[field] = strings.ToUpper(msg[:1]) + msg[1:]
+			slog.Warn("save cover", "field", field, "error", err)
+			data.Errors[field] = add_book.CoverError(c.Request().Context(), field, err)
 		}
 	}
 	data.Values = v

@@ -2,6 +2,7 @@ package add_book
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -68,6 +69,20 @@ func (b BookFormValues) Validate(ctx context.Context) map[string]string {
 }
 
 func ISBNTaken(ctx context.Context) string { return i18n.T(ctx).AddBook.ISBNTaken }
+
+// CoverError is the message for a cover that couldn't be saved from the form
+// field (cover_file or cover_url).
+func CoverError(ctx context.Context, field string, err error) string {
+	switch {
+	case errors.Is(err, covers.ErrNotImage):
+		return i18n.T(ctx).AddBook.CoverNotImage
+	case errors.Is(err, covers.ErrTooLarge):
+		return i18n.T(ctx).AddBook.CoverTooLarge
+	case field == "cover_url":
+		return i18n.T(ctx).AddBook.CoverDownloadFailed
+	}
+	return i18n.T(ctx).AddBook.BadCover
+}
 
 var publishDateRe = regexp.MustCompile(`^\d{4}(-\d{2}(-\d{2})?)?$`)
 

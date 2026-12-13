@@ -187,6 +187,10 @@ var pl = Messages{
 		BadCover:        "Nieprawidłowa okładka",
 		BadCoverURL:     "Musi to być adres http(s)",
 		ISBNTaken:       "Książka o tym numerze ISBN już istnieje",
+
+		CoverNotImage:       "To nie jest obraz JPEG, PNG, WebP ani GIF",
+		CoverTooLarge:       "Obraz jest większy niż 10 MB",
+		CoverDownloadFailed: "Nie udało się pobrać okładki",
 	},
 
 	Autofill: Autofill{
