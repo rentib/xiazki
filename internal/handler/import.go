@@ -360,6 +360,20 @@ func (h *Handler) shelve(ctx context.Context, userID uuid.UUID, bookID int64, ro
 	return nil
 }
 
+// ImportCSV imports a reading-history CSV for the user, one row at a time,
+// and returns a result per row.
+func (h *Handler) ImportCSV(ctx context.Context, userID uuid.UUID, r io.Reader) ([]profile.ImportResult, error) {
+	rows, errs := parseImportCSV(ctx, r)
+	if len(errs) > 0 {
+		return nil, errors.New(strings.Join(errs, "; "))
+	}
+	results := make([]profile.ImportResult, len(rows))
+	for i, row := range rows {
+		results[i] = h.importOne(ctx, userID, row)
+	}
+	return results, nil
+}
+
 // importJob is an accepted upload waiting for its results stream.
 type importJob struct {
 	userID  uuid.UUID

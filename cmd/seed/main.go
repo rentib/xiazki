@@ -1,79 +1,82 @@
-// Command seed fills a fresh development database with a dev admin
-// (dev/dev), real books fetched by ISBN and some reading activity.
+// Command seed fills a fresh development database: a dev admin (dev/dev)
+// and the reading history in books.csv, imported as from the profile page.
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"log"
-	"math/rand/v2"
 	"os"
-	"time"
 
-	"xiazki/internal/covers"
 	"xiazki/internal/database"
 	"xiazki/internal/handler"
-	"xiazki/internal/services/googlebooks"
-	"xiazki/internal/services/openlibrary"
+	"xiazki/internal/model"
+	"xiazki/web/template/profile"
 
 	"github.com/joho/godotenv"
 )
 
-func checkEnv(getenv func(string) string) error {
-	if getenv("XIAZKI_MODE") == "prod" {
-		return errors.New("refusing to seed with XIAZKI_MODE=prod")
-	}
-	return nil
-}
+//go:embed books.csv
+var books []byte
 
 func env(key, def string) string { return cmp.Or(os.Getenv(key), def) }
 
 func main() {
-	if err := checkEnv(os.Getenv); err != nil {
-		log.Fatal(err)
-	}
 	if err := godotenv.Load(); err != nil {
 		log.Printf("Warning: .env file not found: %v", err)
 	}
-	if err := checkEnv(os.Getenv); err != nil {
+	if err := run(context.Background()); err != nil {
 		log.Fatal(err)
 	}
+}
 
-	isbns, err := ParseISBNs(isbnList)
-	if err != nil {
-		log.Fatal(err)
+func run(ctx context.Context) error {
+	if os.Getenv("XIAZKI_MODE") == "prod" {
+		return errors.New("refusing to seed with XIAZKI_MODE=prod")
 	}
 	db, err := database.InitDB(env("XIAZKI_DB_PATH", "xiazki.db"))
 	if err != nil {
-		log.Fatal(err)
+		return fmt.Errorf("open database: %w", err)
 	}
 	defer func() { _ = db.Close() }()
-	store, err := covers.New(env("XIAZKI_COVERS_DIR", "covers"))
-	if err != nil {
-		log.Fatal(err)
+	switch has, err := db.HasUsers(ctx); {
+	case err != nil:
+		return err
+	case has:
+		return errors.New("database already has users")
 	}
 
-	var fetchers []handler.Fetcher
-	if key := os.Getenv("XIAZKI_GOOGLE_BOOKS_API_KEY"); key != "" {
-		fetchers = append(fetchers, googlebooks.NewFetcher(key))
-	}
-	fetchers = append(fetchers, openlibrary.NewFetcher())
-
-	s := &Seeder{
-		DB:         db,
-		Fetchers:   fetchers,
-		FetchCover: store.Fetch,
-		Rand:       rand.New(rand.NewPCG(1, 2)),
-		Now:        time.Now(),
-		Logf:       log.Printf,
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
-	_, sum, err := s.Run(ctx, isbns)
+	h, err := handler.NewHandler(db, handler.Config{
+		CoversDir:         env("XIAZKI_COVERS_DIR", "covers"),
+		GoogleBooksAPIKey: os.Getenv("XIAZKI_GOOGLE_BOOKS_API_KEY"),
+		HardcoverAPIKey:   os.Getenv("XIAZKI_HARDCOVER_API_KEY"),
+	})
 	if err != nil {
-		log.Fatal(err) //nolint:gocritic // exiting; deferred cleanup is moot
+		return fmt.Errorf("init handler: %w", err)
 	}
-	fmt.Printf("added %d books, skipped %d; log in as %s / %s\n", sum.Added, sum.Skipped, devUser, devPassword)
+	u := &model.User{Username: "dev"}
+	if err := u.SetPassword("dev"); err != nil {
+		return err
+	}
+	if err := db.CreateUser(ctx, u); err != nil {
+		return fmt.Errorf("create user: %w", err)
+	}
+	results, err := h.ImportCSV(ctx, u.ID, bytes.NewReader(books))
+	if err != nil {
+		return fmt.Errorf("import: %w", err)
+	}
+	added := 0
+	for _, r := range results {
+		if r.Outcome == profile.ImportAdded {
+			added++
+		} else {
+			log.Printf("line %d %s: %s %s", r.Line, r.ISBN, r.Outcome, r.Msg)
+		}
+	}
+	fmt.Printf("added %d of %d books; log in as dev / dev\n", added, len(results))
+	return nil
 }

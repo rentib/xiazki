@@ -330,6 +330,7 @@ Then open http://localhost:7331 (templ's live-reload proxy in front of :8080).
 `make generate` after changing `.templ` files or Tailwind classes and commit
 the output; `make check-generated` fails if the committed output is stale.
 
-On a fresh database, `make seed` adds a `dev`/`dev` admin, ~30 real books
-(fetched by ISBN from `cmd/seed/isbns.txt`, with covers) and some reading
-activity. It refuses to run with `XIAZKI_MODE=prod` or on a non-empty database.
+On a fresh database, `make seed` adds a `dev`/`dev` admin and imports
+`cmd/seed/books.csv` for them: ~25 real books (looked up by ISBN, with covers)
+and some reading activity. It refuses to run with `XIAZKI_MODE=prod` or on a
+database that already has users.
